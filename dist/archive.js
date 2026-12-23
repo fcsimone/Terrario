@@ -127,6 +127,48 @@ const Archive = (() => {
     if (r.unknownDeathsBefore) sentences.push(fmt(r.unknownDeathsBefore) + " mortes anteriores no mundo têm causa desconhecida; esse total não foi atribuído a este período.");
     return sentences.join(" ");
   }
-  return {record, years, get, byYear, byTown, describe};
+  // Population over real days, for the world (townId null) or one settlement.
+  // Daily samples where they still exist; yearly ledger limits before that.
+  // `gap` means the line from the previous point would cross unobserved days.
+  function series(w, townId = null) {
+    const town = townId === null ? null : w.towns.find(t => t.id === townId);
+    if (townId !== null && !town) return [];
+    const detail = [];
+    for (const h of w.history) {
+      const pop = town ? h.byTown?.find(t => t.id === townId)?.pop : h.pop;
+      if (!Number.isFinite(pop)) continue;
+      const previous = detail.at(-1);
+      detail.push({day:h.day, pop, kind:"detail", gap:!!previous && h.day - previous.day > 5});
+    }
+    const limit = detail.length ? detail[0].day : w.day;
+    const yearly = [];
+    const towns = town ? [town] : w.towns;
+    let reached = null;
+    for (const year of years(w)) {
+      const rows = towns.flatMap(s => (s.years || []).filter(r => r.year === year && current(r)));
+      if (!rows.length) continue;
+      const first = Math.min(...rows.map(r => r.coverage.first));
+      const last = Math.max(...rows.map(r => r.coverage.last));
+      const broken = rows.some(r => r.coverage.ranges.length > 1);
+      const gap = reached !== null && (broken || first > reached + 1);
+      if ((reached === null || first > reached + 1) && first < limit) {
+        // Mid-year foundations are left out: their founders already count at the origin.
+        const pop = rows.filter(r => r.coverage.first === first).reduce((n,r) => n + r.start, 0);
+        yearly.push({day:first, pop, kind:"annual", gap, partial:first !== (year - 1) * YEAR + 1});
+      }
+      if (last < limit && last !== yearly.at(-1)?.day) {
+        yearly.push({day:last, pop:rows.reduce((n,r) => n + r.end, 0), kind:"annual",
+          gap:broken && reached !== null, partial:last !== year * YEAR || first !== (year - 1) * YEAR + 1});
+      }
+      reached = last;
+    }
+    if (detail.length && yearly.length) detail[0].gap = detail[0].day - yearly.at(-1).day > YEAR;
+    const points = [...yearly, ...detail];
+    const end = points.at(-1);
+    if (!end || end.day < w.day) points.push({day:w.day, pop:town ? town.pop : w.people.length,
+      kind:"detail", gap:!!end && w.day - end.day > 5});
+    return points;
+  }
+  return {record, years, get, byYear, byTown, describe, series};
 })();
 if (typeof module !== "undefined") module.exports = Archive;

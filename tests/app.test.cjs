@@ -427,7 +427,7 @@ test("arquivo abre no ano mais recente, troca período e conserva números e mun
   assert.match(app.elements.get("ledger").innerHTML,/360 dias observados · ano completo/);
   app.click("closeArchive");assert.equal(app.document.activeElement,app.elements.get("openArchive"));
   assert.equal(app.text("runText"),"Pausado");
-  app.click("openArchive");assert.equal(app.elements.get("period").value,"2","reopen resets latest year");
+  app.click("openArchive");assert.equal(app.elements.get("period").value,"1","reopen keeps the analysed year");
   app.click("closeArchive");app.exit("pagehide");assert.deepEqual(app.world(),before);
 });
 test("arquivo pausa execução, fecha por cancelamento nativo e navega com foco após close", () => {
@@ -483,4 +483,44 @@ test("arquivo mantém última linha desabitada e trata períodos vazios sem inve
   app.click("closeArchive");app.click("yearBtn",false);app.click("openArchive",false);
   assert.equal(app.elements.get("openArchive").disabled,true);
   assert.equal(app.elements.get("archive").open,false,"cannot open during annual batch");app.flush();
+});
+
+test("série usa dias reais, resumo anual antes do detalhe e inclui a extinção", () => {
+  const w=archive.record(sim.create());
+  for(let i=0;i<3600;i++){sim.step(w);archive.record(w);}
+  const points=archive.series(w),first=w.history[0].day;
+  assert.equal(points[0].day,1);assert.equal(points[0].kind,"annual");
+  assert(points.filter(p=>p.kind==="annual").every(p=>p.day<first&&!p.gap));
+  assert(points.every((p,i)=>!i||p.day>points[i-1].day));
+  assert.deepEqual([points.at(-1).day,points.at(-1).pop],[w.day,w.people.length]);
+  assert.equal(points.find(p=>p.day===360).pop,w.towns.reduce((n,s)=>n+(s.years.find(r=>r.year===1)?.end||0),0));
+  const town=w.towns[0];
+  assert(archive.series(w,town.id).filter(p=>p.kind==="detail").length>100);
+  assert.deepEqual(archive.series(w,9999),[]);
+  const late=sim.create();for(let i=0;i<99;i++)sim.step(late);late.history=[];archive.record(late);
+  assert.equal(archive.series(late)[0].day,100,"no data is invented before collection");
+});
+
+test("intervalo, data consultada e povoado são compartilhados pelas visões", () => {
+  const initial=archive.record(sim.create());
+  for(let i=0;i<799;i++){sim.step(initial);archive.record(initial);}
+  const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("playBtn");
+  const el=id=>app.elements.get(id),change=(id,value,type="change")=>{el(id).value=value;el(id).dispatch(type);};
+  assert.match(app.text("historyRange"),/^Ano 1 · dia 1 – Ano 3 · dia 80$/);
+  change("span","360");
+  assert.match(app.text("historyRange"),/Ano 3 · dia 80$/);
+  app.click("windowBack");
+  assert.equal(el("toPresent").disabled,false);
+  const range=app.text("historyRange");
+  app.click("stepBtn");assert.equal(app.text("historyRange"),range,"a past window does not slide");
+  change("cursor","0","input");
+  assert.match(app.text("readout"),/^Ano 1 · dia \d+: \d+ habitantes/);
+  app.click("openArchive");assert.equal(el("period").value,"1");
+  change("period","2");app.click("closeArchive");
+  assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 2 · dia 360");
+  const town=initial.towns[1];app.probe.selectTown(town.id);
+  assert.equal(app.text("historyTitle"),"História de "+town.name);
+  assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 2 · dia 360");
+  assert.match(el("findings").innerHTML,/data-year="2" open/);
+  app.click("toPresent");assert.match(app.text("historyRange"),/Ano 3 · dia 81$/);
 });

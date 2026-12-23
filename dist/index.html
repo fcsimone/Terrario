@@ -35,7 +35,7 @@
    <div class="map-area" id="mapArea">
      <canvas id="map" aria-label="Mapa interativo do mundo" aria-describedby="mapHelp" tabindex="0"></canvas>
      <div class="map-tools"><button id="zoomIn" aria-label="Ampliar mapa" title="Ampliar">＋</button><button id="zoomOut" aria-label="Reduzir mapa" title="Reduzir">−</button><button id="zoomReset" aria-label="Centralizar mapa" title="Centralizar">◎</button></div>
-     <div class="map-label"><span class="live-dot"></span><span id="mapState">SIMULAÇÃO AO VIVO</span></div>
+     <div class="map-label"><span class="live-dot"></span><span id="mapState">SIMULAÇÃO AO VIVO</span><span id="mapDate">Ano 1 · dia 1</span></div>
      <div id="hoverTip" class="map-tooltip" hidden></div>
     </div>
     <div class="map-footer"><div class="legend" id="legend"><span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span></div><span id="coords" class="coords">76 × 49 células</span></div>
@@ -66,7 +66,15 @@
  </aside>
  </section>
  <section class="bottom-grid">
-   <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2>História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div><canvas id="history" height="155" aria-label="Gráfico da evolução da população"></canvas><div class="history-footer"><span><i class="chart-key"></i> População total</span><span id="historyRange">Dia 1 – 1</span></div></section>
+   <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2 id="historyTitle">História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div>
+     <div class="chart-controls" role="group" aria-label="Intervalo do gráfico">
+       <label for="span">Intervalo</label><select id="span"><option value="360">1 ano</option><option value="1800" selected>5 anos</option><option value="7200">20 anos</option><option value="0">Tudo</option></select>
+       <button class="step-btn" id="windowBack" aria-label="Mover intervalo para o passado">◀</button><button class="step-btn" id="windowForward" aria-label="Mover intervalo para o presente">▶</button>
+       <button class="step-btn" id="toPresent">Voltar ao presente</button>
+     </div>
+     <canvas id="history" height="155" aria-label="Gráfico da população. Use o controle abaixo para consultar datas."></canvas>
+     <div class="chart-cursor"><input type="range" id="cursor" min="0" max="0" step="1" value="0" aria-label="Data consultada no gráfico"><p id="readout"></p></div>
+     <div class="history-footer"><span><i class="chart-key"></i> <span id="chartSeries">População total</span> · linha tracejada: resumo anual</span><span id="historyRange">Dia 1 – 1</span></div></section>
    <section class="panel world-panel"><div class="panel-head"><div><span class="eyebrow">ESTATÍSTICAS</span><h2>Ciclos da vida</h2></div></div><div class="life-stats"><div><span>Nascimentos</span><strong class="green" id="births">0</strong></div><div><span>Mortes</span><strong class="red" id="deaths">0</strong></div><div><span>Migrações</span><strong id="migrations">0</strong></div><div><span>Madeira</span><strong id="wood">0</strong></div></div><div class="save-row"><span id="saveStatus"><i class="live-dot"></i> Salvo neste navegador</span><button class="text-btn" id="exportBtn">Exportar dados</button></div></section>
  </section>
  <footer>Terrário <span>—</span> Um experimento de vida emergente. <span class="footer-right">As regras são simples. As histórias, não.</span></footer>

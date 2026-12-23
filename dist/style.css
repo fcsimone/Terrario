@@ -26,3 +26,6 @@ summary:focus-visible,[tabindex="-1"]:focus-visible{outline:2px solid #c7e4a9;ou
 .archive-town{color:var(--accent);font-weight:650;text-align:left;min-height:40px;overflow-wrap:anywhere;padding:4px 0}.archive-town:hover{text-decoration:underline}
 select:focus-visible,.scroll:focus-visible{outline:2px solid #c7e4a9;outline-offset:3px}
 @media(max-width:580px){#archive{padding:16px}#archive .modal-top .eyebrow{font-size:10px}#archive .modal-top .icon-button{width:40px;min-height:40px;flex-shrink:0}}
+.chart-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 17px 10px;font-size:12px;color:var(--muted)}.chart-controls select{font:inherit;color:var(--text);background:#121c15;border:1px solid #556a52;border-radius:6px;padding:7px;min-height:40px}.chart-controls .step-btn{min-height:40px;min-width:40px}.chart-controls button:disabled{cursor:default}
+.history-panel canvas{touch-action:pan-y;cursor:crosshair}.chart-cursor{padding:0 17px}.chart-cursor input{padding:0;border:0;background:none;min-height:32px;accent-color:var(--accent)}.chart-cursor p{margin:2px 0;font-size:13px;min-height:19px}
+#mapDate{border-left:1px solid #52674e;padding-left:7px;letter-spacing:0}#archive tr.selected{background:#2a3a2d}
