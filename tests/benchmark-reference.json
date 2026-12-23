@@ -1,0 +1,511 @@
+{
+  "convenção": "Fim do ano N = dia absoluto 360*N. Pico e contadores acumulados desde o dia 1 até esse limite ou a extinção; mundos extintos conservam seu último dia e população zero.",
+  "resultados": [
+    {
+      "semente": "Eden-01",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 63,
+          "vivo": true,
+          "pico": 63,
+          "povoados": 3,
+          "migrações": 0,
+          "nascimentos": 15,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 67,
+          "vivo": true,
+          "pico": 68,
+          "povoados": 4,
+          "migrações": 5,
+          "nascimentos": 20,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 71,
+          "vivo": true,
+          "pico": 71,
+          "povoados": 4,
+          "migrações": 5,
+          "nascimentos": 28,
+          "mortes": 5,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 69,
+          "vivo": true,
+          "pico": 72,
+          "povoados": 5,
+          "migrações": 16,
+          "nascimentos": 44,
+          "mortes": 23,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Observatório",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 60,
+          "vivo": true,
+          "pico": 60,
+          "povoados": 3,
+          "migrações": 0,
+          "nascimentos": 12,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 64,
+          "vivo": true,
+          "pico": 64,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 16,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 66,
+          "vivo": true,
+          "pico": 66,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 20,
+          "mortes": 2,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 76,
+          "vivo": true,
+          "pico": 78,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 45,
+          "mortes": 17,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Rio",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 75,
+          "vivo": true,
+          "pico": 75,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 27,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 80,
+          "vivo": true,
+          "pico": 81,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 33,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 87,
+          "vivo": true,
+          "pico": 87,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 40,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 101,
+          "vivo": true,
+          "pico": 101,
+          "povoados": 7,
+          "migrações": 22,
+          "nascimentos": 62,
+          "mortes": 9,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Aurora",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 63,
+          "vivo": true,
+          "pico": 63,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 15,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 66,
+          "vivo": true,
+          "pico": 67,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 19,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 67,
+          "vivo": true,
+          "pico": 69,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 24,
+          "mortes": 5,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 55,
+          "vivo": true,
+          "pico": 79,
+          "povoados": 4,
+          "migrações": 12,
+          "nascimentos": 51,
+          "mortes": 44,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Ilha",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 65,
+          "vivo": true,
+          "pico": 65,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 17,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 66,
+          "vivo": true,
+          "pico": 66,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 18,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 71,
+          "vivo": true,
+          "pico": 71,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 24,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 93,
+          "vivo": true,
+          "pico": 93,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 53,
+          "mortes": 8,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Serra",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 65,
+          "vivo": true,
+          "pico": 65,
+          "povoados": 4,
+          "migrações": 5,
+          "nascimentos": 17,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 75,
+          "vivo": true,
+          "pico": 75,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 27,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 84,
+          "vivo": true,
+          "pico": 84,
+          "povoados": 5,
+          "migrações": 11,
+          "nascimentos": 37,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 110,
+          "vivo": true,
+          "pico": 111,
+          "povoados": 7,
+          "migrações": 21,
+          "nascimentos": 69,
+          "mortes": 7,
+          "diaExtinção": null
+        }
+      ]
+    },
+    {
+      "semente": "Vale",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 60,
+          "vivo": true,
+          "pico": 60,
+          "povoados": 3,
+          "migrações": 0,
+          "nascimentos": 12,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 67,
+          "vivo": true,
+          "pico": 67,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 19,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 78,
+          "vivo": true,
+          "pico": 78,
+          "povoados": 5,
+          "migrações": 12,
+          "nascimentos": 31,
+          "mortes": 1,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 5091,
+          "população": 0,
+          "vivo": false,
+          "pico": 94,
+          "povoados": 0,
+          "migrações": 18,
+          "nascimentos": 49,
+          "mortes": 97,
+          "diaExtinção": 5091
+        }
+      ]
+    },
+    {
+      "semente": "Bruma",
+      "populaçãoFundadora": 48,
+      "observações": [
+        {
+          "ano": 5,
+          "diaPrevisto": 1800,
+          "diaObservado": 1800,
+          "população": 62,
+          "vivo": true,
+          "pico": 62,
+          "povoados": 4,
+          "migrações": 6,
+          "nascimentos": 14,
+          "mortes": 0,
+          "diaExtinção": null
+        },
+        {
+          "ano": 7,
+          "diaPrevisto": 2520,
+          "diaObservado": 2520,
+          "população": 17,
+          "vivo": true,
+          "pico": 65,
+          "povoados": 1,
+          "migrações": 6,
+          "nascimentos": 18,
+          "mortes": 49,
+          "diaExtinção": null
+        },
+        {
+          "ano": 10,
+          "diaPrevisto": 3600,
+          "diaObservado": 3600,
+          "população": 19,
+          "vivo": true,
+          "pico": 65,
+          "povoados": 1,
+          "migrações": 6,
+          "nascimentos": 20,
+          "mortes": 49,
+          "diaExtinção": null
+        },
+        {
+          "ano": 20,
+          "diaPrevisto": 7200,
+          "diaObservado": 7200,
+          "população": 26,
+          "vivo": true,
+          "pico": 65,
+          "povoados": 2,
+          "migrações": 11,
+          "nascimentos": 29,
+          "mortes": 51,
+          "diaExtinção": null
+        }
+      ]
+    }
+  ],
+  "sobrevivência": [
+    {
+      "anos": 5,
+      "diaPrevisto": 1800,
+      "protótipo": 7,
+      "atual": 8,
+      "total": 8,
+      "populaçõesVivasDistintas": 5,
+      "mínimo": 60,
+      "máximo": 75
+    },
+    {
+      "anos": 7,
+      "diaPrevisto": 2520,
+      "protótipo": 6,
+      "atual": 8,
+      "total": 8,
+      "populaçõesVivasDistintas": 6,
+      "mínimo": 17,
+      "máximo": 80
+    },
+    {
+      "anos": 10,
+      "diaPrevisto": 3600,
+      "protótipo": 4,
+      "atual": 8,
+      "total": 8,
+      "populaçõesVivasDistintas": 7,
+      "mínimo": 19,
+      "máximo": 87
+    },
+    {
+      "anos": 20,
+      "diaPrevisto": 7200,
+      "protótipo": 2,
+      "atual": 7,
+      "total": 8,
+      "populaçõesVivasDistintas": 7,
+      "mínimo": 0,
+      "máximo": 110
+    }
+  ]
+}
