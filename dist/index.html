@@ -19,17 +19,17 @@
    <div class="timeline"><div class="time-date"><span class="eyebrow">CALENDÁRIO</span><strong id="date">Ano 1 · dia 1</strong><small id="season">Primavera · Temperado</small></div><div class="clock-icon" id="seasonIcon" aria-hidden="true">✳</div></div>
  </section>
  <section class="metrics" aria-label="Indicadores do mundo">
- <div class="metric"><span class="metric-icon population">◉</span><div><span>População</span><strong id="pop">48</strong><small id="popChange">habitantes vivos</small></div><canvas id="spark" width="106" height="50" aria-label="Histórico da população"></canvas></div>
+ <div class="metric"><span class="metric-icon population">◉</span><div><span>População</span><strong id="pop">48</strong><small id="popChange">0 desde a fundação (nascimentos − mortes)</small></div><canvas id="spark" width="106" height="50" aria-label="Histórico da população"></canvas></div>
  <div class="metric"><span class="metric-icon settlement">⌂</span><div><span>Assentamentos</span><strong id="towns">3</strong><small>comunidades ativas</small></div></div>
- <div class="metric"><span class="metric-icon food">✦</span><div><span>Alimentos</span><strong id="food">380</strong><small id="foodNote">unidades em estoque</small></div></div>
- <div class="metric"><span class="metric-icon health">♡</span><div><span>Saúde média</span><strong id="health">100%</strong><small id="healthNote">da população</small></div></div>
+ <div class="metric"><span class="metric-icon food">✦</span><div><span>Alimentos em estoque</span><strong id="food">380</strong><small>Unidades nos povoados ativos</small><small id="foodNote"></small></div></div>
+ <div class="metric"><span class="metric-icon health">♡</span><div><span>Saúde média</span><strong id="health">100%</strong><small id="healthNote">Dos habitantes vivos neste momento</small></div></div>
  </section>
  <section class="workspace">
  <div class="map-panel">
    <div class="panel-head map-head">
       <div><span class="eyebrow">TERRITÓRIO</span><h2 id="mapTitle">Mapa do mundo</h2></div>
       <div class="layer-controls" role="group" aria-label="Camada do mapa">
-        <button class="layer active" data-layer="terrain" aria-pressed="true">Paisagem</button><button class="layer" data-layer="territory" aria-pressed="false">Territórios</button><button class="layer" data-layer="food" aria-pressed="false">Alimentos</button>
+        <button class="layer active" data-layer="terrain" aria-pressed="true">Paisagem</button><button class="layer" data-layer="territory" aria-pressed="false">Entorno dos povoados</button><button class="layer" data-layer="food" aria-pressed="false">Alimentos no terreno</button>
       </div>
    </div>
    <div class="map-area" id="mapArea">
@@ -38,7 +38,7 @@
      <div class="map-label"><span class="live-dot"></span><span id="mapState">SIMULAÇÃO AO VIVO</span><span id="mapDate">Ano 1 · dia 1</span></div>
      <div id="hoverTip" class="map-tooltip" hidden></div>
     </div>
-    <div class="map-footer"><div class="legend" id="legend"><span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span></div><span id="coords" class="coords">76 × 49 células</span></div>
+    <div class="map-footer"><div class="legend" id="legend" aria-live="polite"><span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span></div><span id="coords" class="coords">76 × 49 células</span></div>
     <p class="map-help" id="mapHelp">Selecione um marcador, um nome no mapa ou um povoado nas listas. No mapa ampliado, arraste ou use as setas. Escape limpa a seleção.</p>
     <p id="selectionStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transport">

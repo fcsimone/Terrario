@@ -149,6 +149,13 @@ const thematic=D.createElement("canvas");
 thematic.width=W;thematic.height=H;
 const thematicCtx=thematic.getContext("2d");
 let thematicDay=-1,thematicWorld=null,thematicLayer="";
+const foodBands=[
+ {limit:.2,color:"#a7502cd6",label:"Abaixo de 20%"},
+ {limit:.5,color:"#e6b341c2",label:"20–50%"},
+ {limit:.75,color:"#89b56199",label:"50–75%"},
+ {limit:Infinity,color:"#3de6b5ae",label:"75% ou mais"}
+];
+const terrainLegend=$("legend").innerHTML;
 function overlay(){
  if(thematicDay===world.day&&thematicWorld===world&&thematicLayer===layer)return;
  thematicWorld=world;thematicDay=world.day;thematicLayer=layer;
@@ -158,7 +165,7 @@ function overlay(){
   let color;
   if(layer==="food"){
    const rich=t.food/(t.fertility*14||1);
-   color=rich<.2?"#a7502cd6":rich<.5?"#e6b341c2":rich<.75?"#89b56199":"#3de6b5ae";
+   color=(foodBands.find(band=>rich<band.limit)||foodBands.at(-1)).color;
   }else{
    let nearest=null,dd=Infinity;
    for(const a of world.towns){
@@ -282,7 +289,7 @@ for(const [type,label] of Object.entries(eventTypes))eventType.add(new Option(la
 function makeEventRow(event){
  const row=D.createElement("article");
  row.className="event";
- row.innerHTML='<div class="event-icon '+esc(event.type)+'" aria-hidden="true">'+(icons[event.type]||"·")+'</div><div><time>'+dateLabel(event.day)+'</time> · '+esc(eventTypes[event.type]||event.type)+'<strong>'+esc(event.title)+'</strong><p>'+esc(event.detail)+'</p><button class="event-chart text-btn" type="button">Ver no gráfico</button></div>';
+ row.innerHTML='<div class="event-icon '+esc(event.type)+'" aria-hidden="true">'+(icons[event.type]||"·")+'</div><div><div class="event-meta"><time>'+dateLabel(event.day)+'</time> · '+esc(eventTypes[event.type]||event.type)+'</div><strong>'+esc(event.title)+'</strong><p>'+esc(event.detail)+'</p><button class="event-chart text-btn" type="button">Ver no gráfico</button></div>';
  const button=row.querySelector("button");
  button.setAttribute("aria-label","Ver no gráfico: "+event.title+", "+dateLabel(event.day));
  button.onclick=()=>openEventHistory(event);
@@ -548,8 +555,16 @@ function chart(){
  drawChart($("spark"));
 }
 function update(){
- const s=T.stats(world);$("worldName").textContent=world.seed;$("date").textContent="Ano "+s.year+" · dia "+s.dayOfYear;$("mapDate").textContent=dateLabel(world.day);$("season").textContent=s.season+" · "+world.weather;$("seasonIcon").textContent={Primavera:"✳",Verão:"☀",Outono:"✽",Inverno:"❄"}[s.season];$("pop").textContent=fmt(s.pop);$("towns").textContent=fmt(s.towns);$("food").textContent=fmt(s.food);$("health").textContent=s.health+"%";$("births").textContent=fmt(s.births);$("deaths").textContent=fmt(s.deaths);$("migrations").textContent=fmt(world.migrations);$("wood").textContent=fmt(s.wood);
- let days=s.pop?s.food/s.pop:0;$("foodNote").textContent=s.pop?days.toFixed(1).replace(".",",")+" dias de reserva":"unidades em estoque";$("healthNote").textContent=s.health>90?"população estável":s.health>60?"saúde sob pressão":"saúde crítica";$("popChange").textContent=s.births||s.deaths?(s.births-s.deaths>=0?"+":"")+fmt(s.births-s.deaths)+" desde a fundação":"habitantes vivos";
+ const s=T.stats(world);$("worldName").textContent=world.seed;$("date").textContent="Ano "+s.year+" · dia "+s.dayOfYear;$("mapDate").textContent=dateLabel(world.day);$("season").textContent=s.season+" · "+world.weather;$("seasonIcon").textContent={Primavera:"✳",Verão:"☀",Outono:"✽",Inverno:"❄"}[s.season];$("pop").textContent=fmt(s.pop);$("towns").textContent=fmt(s.towns);$("food").textContent=fmt(s.food);$("births").textContent=fmt(s.births);$("deaths").textContent=fmt(s.deaths);$("migrations").textContent=fmt(world.migrations);$("wood").textContent=fmt(s.wood);
+ $("foodNote").textContent=s.pop
+  ?(s.food/s.pop).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" unidades por habitante"
+  :"Por habitante: indisponível";
+ const health=$("health");
+ health.textContent=s.pop?s.health+"%":"Indisponível";
+ health.classList.toggle("health-unavailable",!s.pop);
+ $("healthNote").textContent=s.pop?"Dos habitantes vivos neste momento":"Sem habitantes vivos";
+ const balance=s.births-s.deaths;
+ $("popChange").textContent=(balance>0?"+":"")+fmt(balance)+" desde a fundação (nascimentos − mortes)";
  reconcileSelection();updateEvents();updateInspector();updateInquiry();chart();
 }
 const saveStatus=$("saveStatus");saveStatus.setAttribute("role","status");
@@ -642,7 +657,24 @@ $("zoomIn").onclick=()=>setZoom(zoom*1.3);$("zoomOut").onclick=()=>setZoom(zoom/
 $("playBtn").onclick=()=>setRunning(!running);$("stepBtn").onclick=()=>{if(yearAdvance)return;setRunning(false);tick();update();save();};
 $("yearBtn").onclick=advanceYear;
 D.querySelectorAll(".speed").forEach(b=>b.onclick=()=>{if(yearAdvance)return;speed=Number(b.dataset.speed);D.querySelectorAll(".speed").forEach(x=>x.classList.toggle("active",x===b));});
-D.querySelectorAll(".layer").forEach(b=>b.onclick=()=>{layer=b.dataset.layer;D.querySelectorAll(".layer").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b));});$("legend").innerHTML=layer==="food"?'<span><i class="swatch" style="background:#a37b4c"></i>Escasso</span><span><i class="swatch" style="background:#d3bc5b"></i>Moderado</span><span><i class="swatch" style="background:#57d39a"></i>Abundante</span>':layer==="territory"?'<span><i class="swatch settlement"></i>Área de influência</span><span><i class="swatch people"></i>Habitante</span>':'<span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span>';draw(performance.now());});
+const layerButtons=D.querySelectorAll(".layer");
+layerButtons.forEach(button=>button.onclick=()=>{
+ layer=button.dataset.layer;
+ layerButtons.forEach(item=>{
+  item.classList.toggle("active",item===button);
+  item.setAttribute("aria-pressed",String(item===button));
+ });
+ const legend=$("legend");
+ if(layer==="food"){
+  legend.innerHTML='<strong>Alimentos no terreno · % da capacidade local de cada célula</strong>'+
+   foodBands.map(({color,label})=>'<span><i class="swatch" style="background:'+color+'"></i>'+label+'</span>').join("");
+ }else if(layer==="territory"){
+  legend.innerHTML='<strong>Entorno dos povoados · proximidade aos povoados ativos</strong><span><i class="swatch people"></i>Habitante</span>';
+ }else{
+  legend.innerHTML=terrainLegend;
+ }
+ draw(performance.now());
+});
 $("inspectBody").onclick=e=>{let b=e.target.closest("[data-town],[data-person]");if(!b)return;if(b.dataset.town){selectTown(+b.dataset.town,{center:true,focus:true});}else if(b.dataset.person&&world.people.some(p=>p.id===+b.dataset.person&&p.town===selectedTown)){selectedPerson=+b.dataset.person;updateInspector(true);$("inspectTitle").focus({preventScroll:true});}};
 $("findings").onclick=e=>{
  const b=e.target.closest("[data-town],[data-locate],[data-chronicle]");if(!b)return;

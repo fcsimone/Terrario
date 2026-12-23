@@ -629,3 +629,27 @@ test("janela do ano corrente distingue a última observação do fim selecionado
   assert.equal(app.text("windowNote"),"Última observação: Ano 1 · dia 300. A janela selecionada termina em Ano 1 · dia 360.");
   app.click("toPresent");assert.equal(el("windowNote").hidden,true);
 });
+
+test("indicadores de Eden-01 usam estoque por habitante e distinguem saúde de saldo", () => {
+  const w=sim.create("Eden-01");
+  while(w.day<110)sim.step(w);
+  const s=sim.stats(w),app=openApp(memoryStorage(JSON.stringify(w)));
+  assert(s.health>90 && s.births>s.deaths);
+  assert.equal(app.elements.get("pop").textContent,String(s.pop));
+  assert.equal(app.elements.get("food").textContent,s.food.toLocaleString("pt-BR"));
+  assert.equal(app.elements.get("foodNote").textContent,"27,3 unidades por habitante");
+  assert.equal(app.elements.get("health").textContent,s.health+"%");
+  assert.equal(app.elements.get("popChange").textContent,"+1 desde a fundação (nascimentos − mortes)");
+});
+
+test("indicadores de Vale mostram saúde e razão indisponíveis após a extinção", () => {
+  const w=sim.create("Vale");
+  while(w.people.length && w.day<7200)sim.step(w);
+  assert.equal(w.day,5091);
+  const app=openApp(memoryStorage(JSON.stringify(w)));
+  assert.equal(app.elements.get("pop").textContent,"0");
+  assert.equal(app.elements.get("food").textContent,"0");
+  assert.equal(app.elements.get("foodNote").textContent,"Por habitante: indisponível");
+  assert.equal(app.elements.get("health").textContent,"Indisponível");
+  assert.equal(app.elements.get("popChange").textContent,"-48 desde a fundação (nascimentos − mortes)");
+});
