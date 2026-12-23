@@ -318,7 +318,31 @@ async function main() {
           await checkComparison(page,town,null,/Sem observações/);
       }finally{await old.context.close();}
     });
-    if(regressions.length)throw new AggregateError(regressions,"Regressões T05");
+    await regression("Valores declarados no resumo",async()=>{
+      const world=clone(chronicle),serrania=world.towns.find(t=>t.name==="Serrania");
+      const town=world.towns.find(t=>t.id===aurora.id);
+      town.years[town.years.findIndex(row=>row.year===1)]={year:1,start:13,end:16};
+      const current=await open({world,width:390});
+      try {
+        const {page}=current;
+        await page.locator("#openArchive").tap();
+        await page.locator("#period").selectOption("1");
+        await page.locator("#compareFirst").selectOption(String(town.id));
+        await page.locator("#compareSecond").selectOption(String(serrania.id));
+        assert(await page.locator("#comparisonView").isVisible());
+        assert.equal(await page.locator("#ledgerView").isVisible(),false);
+        await checkComparison(page,serrania,null,/Ainda não fundado/);
+        const cards=page.locator("#comparison article");
+        assert(await cards.evaluateAll(([first,second])=>
+          second.getBoundingClientRect().top>=first.getBoundingClientRect().bottom));
+        assert(await page.locator("#archive, #comparison").evaluateAll(elements=>
+          document.documentElement.scrollWidth<=innerWidth &&
+          elements.every(el=>el.scrollWidth<=el.clientWidth)));
+        await checkComparison(page,town,archive.get(world,town.id,1),
+          /Cobertura desconhecida.*Início e Fim são valores declarados/);
+      }finally{await current.context.close();}
+    });
+    if(regressions.length)throw new AggregateError(regressions,"Regressões de povoados");
     const yearOf=day=>Math.ceil(day/360);
     const dateOf=day=>"Ano "+yearOf(day)+" · dia "+((day-1)%360+1);
     const exact=chronicle.events.find(e=>e.type==="birth"&&archive.series(chronicle,e.townIds[0]).some(p=>p.day===e.day));
