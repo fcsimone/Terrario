@@ -128,7 +128,7 @@ async function main() {
       await page.screenshot({path:path.join(evidence,"etapa07-arquivo-"+width+"px.png"),fullPage:true});
       await page.locator("#closeArchive").click();await closed(page);await focus(page,"openArchive");
       assert.equal(await page.locator("#runText").textContent(),"Pausado");
-      await page.locator("#openArchive").click();assert.equal(await page.locator("#period").inputValue(),"2");
+      await page.locator("#openArchive").click();assert.equal(await page.locator("#period").inputValue(),"1","reopens on the consulted year");
       await page.keyboard.press("Escape");await closed(page);await focus(page,"openArchive");
       await page.locator("#openArchive").click();
       const town=expected.towns[0],link=page.locator('#ledger [data-town="'+town.id+'"]');

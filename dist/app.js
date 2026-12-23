@@ -376,6 +376,10 @@ function drawHistory(){
   dateLabel(point.day)+": "+fmt(point.pop)+" habitantes"+(point.kind==="annual"?" (resumo anual"+(point.partial?", ano parcial":"")+")":"");
  if(point&&collected>from)text+=". Coleta a partir de "+dateLabel(collected)+".";
  if($("readout").textContent!==text){$("readout").textContent=text;slider.setAttribute("aria-valuetext",text);}
+ // A chosen window can reach past today: say where the observations stop.
+ const ahead=to>world.day&&chartPoints.length>0;
+ $("windowNote").hidden=!ahead;
+ $("windowNote").textContent=ahead?"Última observação: "+dateLabel(world.day)+". A janela selecionada termina em "+dateLabel(to)+".":"";
  $("historyTitle").textContent=town?"História de "+town.name:"História demográfica";
  $("chartSeries").textContent=town?"População do povoado":"População total";
  $("historyRange").textContent=dateLabel(from)+" – "+dateLabel(to);
@@ -397,7 +401,15 @@ function drawHistory(){
  chartScale={day:px=>from+(px-pl)/ww*width};
  g.font="11px system-ui";g.textBaseline="middle";g.textAlign="right";
  for(let i=0;i<=3;i++){const gy=pt+hh*i/3;g.strokeStyle="#344639";g.lineWidth=1;g.beginPath();g.moveTo(pl,gy);g.lineTo(cw-pr,gy);g.stroke();g.fillStyle="#9bac9c";g.fillText(Math.round(max-max*i/3),pl-9,gy);}
- g.textBaseline="top";g.textAlign="left";g.fillText("Ano "+fmt(yearOfDay(from)),pl,ch-15);g.textAlign="right";g.fillText("Ano "+fmt(yearOfDay(to)),cw-pr,ch-15);
+ g.textBaseline="top";g.textAlign="left";g.fillText("Ano "+fmt(yearOfDay(from)),pl,ch-15);g.textAlign="right";g.fillText(ahead?"fim: dia "+fmt((to-1)%360+1):"Ano "+fmt(yearOfDay(to)),cw-pr,ch-15);
+ if(ahead){
+  const now=x(world.day);
+  g.fillStyle="#0d1610aa";g.fillRect(now,pt,cw-pr-now,hh);
+  g.strokeStyle="#dea86d";g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(now,pt);g.lineTo(now,pt+hh);g.stroke();g.setLineDash([]);
+  // Keep the label inside the plot on whichever side of the line has room.
+  const left=now-pl>110;g.textAlign=left?"right":"left";g.fillStyle="#dea86d";
+  g.fillText("observado até dia "+fmt((world.day-1)%360+1),now+(left?-6:6),pt+hh-16);
+ }
  g.strokeStyle="#bbdca0";g.fillStyle="#c7e1ad";g.lineWidth=2;g.lineJoin="round";
  chartPoints.forEach((p,i)=>{
   const prev=chartPoints[i-1],next=chartPoints[i+1];

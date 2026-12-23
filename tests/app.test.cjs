@@ -595,3 +595,15 @@ test("anos escolhidos ficam fixos, inclusive ao consultar no presente e trocar d
   const still=app.world();change("cursor","5","input");assert.deepEqual(app.world(),still);
   assert.equal(saved.day,1600);
 });
+
+test("janela do ano corrente distingue a última observação do fim selecionado", () => {
+  const initial=archive.record(sim.create());
+  while(initial.day<300){sim.step(initial);archive.record(initial);}
+  const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("playBtn");
+  const el=id=>app.elements.get(id);
+  el("fromYear").value="1";el("toYear").value="1";el("toYear").dispatch("change");
+  assert.equal(app.text("historyRange"),"Ano 1 · dia 1 – Ano 1 · dia 360");
+  assert.equal(el("windowNote").hidden,false);
+  assert.equal(app.text("windowNote"),"Última observação: Ano 1 · dia 300. A janela selecionada termina em Ano 1 · dia 360.");
+  app.click("toPresent");assert.equal(el("windowNote").hidden,true);
+});
