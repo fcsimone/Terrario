@@ -28,9 +28,10 @@ let world=loaded.world;
 A.record(world);
 let running=true,speed=1,layer="terrain",selectedTown=null,selectedPerson=null,zoom=1,pan={x:0,y:0},pointer=null,drag=null,lastEventKey="",lastInspector="",lastFrame=performance.now(),lastDraw=0,accum=0,lastTick=performance.now();
 let yearAdvance=null,lastInquiry="";
-// One period for every analysis view. end=null follows the present; cursor=null
-// reads the last point of the interval. span=0 means everything collected.
-let period={span:1800,end:null,cursor:null},chartPoints=[],chartScale=null,scrubbing=false,shownYear=null;
+// One period for every analysis view. from/to=null follows the present with
+// `span` days (0 = everything); otherwise the limits are fixed. cursor=null
+// reads the last point of the interval.
+let period={span:1800,from:null,to:null,cursor:null},chartPoints=[],chartScale=null,scrubbing=false,shownYear=null,yearOptions=0;
 const canvas=$("map"),ctx=canvas.getContext("2d"),area=$("mapArea"),base=D.createElement("canvas"),terrain=base.getContext("2d");
 const C=18;base.width=W*C;base.height=H*C;let view={w:800,h:500,scale:10,ox:0,oy:0,dpr:1};
 function hashAt(x,y,n=0){return T.noise(T.hash(world.seed)+n,x,y,1.15);}
@@ -288,7 +289,8 @@ function updateInquiry(force=false){
 function renderArchive(){
  const year=Number($("period").value),rows=A.byYear(world,year),byTown=new Map(rows.map(r=>[r.townId,r]));
  const currentYear=Math.floor((world.day-1)/360)+1;
- $("archiveSummary").textContent=rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
+ const known=A.years(world);
+ $("archiveSummary").textContent=!year&&known.length?"Não há registros para o ano "+fmt(analysisYear())+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
  if(!rows.length){
   $("ledger").innerHTML='<tr><td colspan="9" class="archive-empty">Ainda não há registros anuais disponíveis para comparar.</td></tr>';
   $("notes").innerHTML='<p>Anos sem observações estão indisponíveis. A coleta ocorre ao criar ou retomar um mundo e após cada dia simulado.</p>';
@@ -312,7 +314,9 @@ function openArchive(){
  archiveRunning=running;archiveTown=null;setRunning(false);update();
  const years=A.years(world).reverse(),list=$("period"),wanted=analysisYear();
  list.innerHTML=years.length?years.map(year=>'<option value="'+year+'">Ano '+fmt(year)+(year===Math.floor((world.day-1)/360)+1?' · em andamento':' · concluído')+'</option>').join(""):'<option value="">Sem períodos disponíveis</option>';
- list.disabled=!years.length;list.value=years.length?String(years.includes(wanted)?wanted:years[0]):"";
+  const missing=years.length&&!years.includes(wanted);
+ if(missing)list.innerHTML='<option value="">Ano '+fmt(wanted)+' · sem dados (escolha outro)</option>'+list.innerHTML;
+ list.disabled=!years.length;list.value=years.includes(wanted)?String(wanted):"";
  renderArchive();$("archive").showModal();
  (years.length?list:$("closeArchive")).focus();
 }
@@ -329,28 +333,29 @@ function updateInspector(force=false){
 }
 const yearOfDay=day=>Math.floor((day-1)/360)+1;
 function interval(){
- const to=Math.min(period.end??world.day,world.day);
- return {from:period.span?Math.max(1,to-period.span+1):1,to};
+ if(period.to!==null)return {from:period.from,to:period.to};
+ return {from:period.span?Math.max(1,world.day-period.span+1):1,to:world.day};
 }
 const analysisYear=()=>yearOfDay(period.cursor??interval().to);
 function setPeriod(change){
  period={...period,...change};
- if(period.end!==null&&period.end>=world.day)period.end=null;
+ $("span").value=period.to!==null&&period.custom?"custom":String(period.span);
  chart();updateInquiry();
 }
-function showYear(year){
- setPeriod({span:360,end:year*360,cursor:null});
- $("span").value="360";
+const present=()=>({from:null,to:null,cursor:null,custom:false});
+function showYears(first,last){
+ setPeriod({from:(first-1)*360+1,to:last*360,cursor:null,custom:true});
 }
 function moveWindow(direction){
- if(!period.span)return;
- const step=Math.ceil(period.span/2);
- setPeriod({end:Math.max(Math.min(period.span,world.day),interval().to+direction*step),cursor:null});
+ const {from,to}=interval(),length=to-from;
+ const step=Math.ceil((length+1)/2);
+ const start=Math.max(1,Math.min(from+direction*step,Math.max(1,world.day-length)));
+ setPeriod({from:start,to:start+length,cursor:null});
 }
 function setCursor(index){
  const point=chartPoints[index];if(!point)return;
- // Freeze the window so a running clock does not push the consulted date out.
- setPeriod({cursor:point.day,end:period.end??world.day});
+ // Consulting a date fixes the limits, also when the window was at the present.
+ setPeriod({...interval(),cursor:point.day});
 }
 function cursorFromPointer(e){
  if(!chartScale||!chartPoints.length)return;
@@ -375,9 +380,16 @@ function drawHistory(){
  $("chartSeries").textContent=town?"População do povoado":"População total";
  $("historyRange").textContent=dateLabel(from)+" – "+dateLabel(to);
  $("chartTotal").textContent=fmt(town?town.pop:world.people.length)+" habitantes hoje";
- $("windowBack").disabled=!period.span||from<=1;
- $("windowForward").disabled=!period.span||period.end===null;
- $("toPresent").disabled=period.end===null&&period.cursor===null;
+ $("windowBack").disabled=from<=1;
+ $("windowForward").disabled=period.to===null||to>=world.day;
+ $("toPresent").disabled=period.to===null;
+ const years=yearOfDay(world.day);
+ // Rebuilding a list the person has open would close it.
+ if(yearOptions!==years&&![$("fromYear"),$("toYear")].includes(D.activeElement)){
+  const options=Array.from({length:years},(_,i)=>'<option value="'+(i+1)+'">Ano '+fmt(i+1)+'</option>').join("");
+  $("fromYear").innerHTML=options;$("toYear").innerHTML=options;yearOptions=years;
+ }
+ $("fromYear").value=String(yearOfDay(from));$("toYear").value=String(yearOfDay(to));
  const c=$("history"),cw=c.clientWidth,ch=155,d=Math.min(devicePixelRatio||1,2);if(cw<1)return;
  c.width=Math.round(cw*d);c.height=Math.round(ch*d);const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);
  const pl=47,pr=18,pt=12,pb=22,ww=cw-pl-pr,hh=ch-pt-pb,max=Math.ceil(Math.max(10,...chartPoints.map(p=>p.pop))/10)*10,width=Math.max(1,to-from);
@@ -514,11 +526,13 @@ $("findings").onclick=e=>{
 $("allTowns").onclick=()=>selectTown(null,{focus:true});
 $("openArchive").onclick=openArchive;
 $("closeArchive").onclick=()=>$("archive").close();
-$("period").onchange=()=>{showYear(Number($("period").value));renderArchive();};
-$("span").onchange=()=>setPeriod({span:Number($("span").value),cursor:null});
+$("period").onchange=()=>{const year=Number($("period").value);if(!year)return;showYears(year,year);renderArchive();};
+$("span").onchange=()=>setPeriod({...present(),span:Number($("span").value)});
+$("fromYear").onchange=()=>{const first=Number($("fromYear").value);showYears(first,Math.max(first,Number($("toYear").value)));};
+$("toYear").onchange=()=>{const last=Number($("toYear").value);showYears(Math.min(last,Number($("fromYear").value)),last);};
 $("windowBack").onclick=()=>moveWindow(-1);
 $("windowForward").onclick=()=>moveWindow(1);
-$("toPresent").onclick=()=>setPeriod({end:null,cursor:null});
+$("toPresent").onclick=()=>setPeriod(present());
 $("cursor").addEventListener("input",()=>setCursor(Number($("cursor").value)));
 $("history").addEventListener("pointerdown",e=>{scrubbing=true;$("history").setPointerCapture(e.pointerId);cursorFromPointer(e);});
 $("history").addEventListener("pointermove",e=>{if(scrubbing)cursorFromPointer(e);});
@@ -545,7 +559,7 @@ $("helpBtn").onclick=()=>$("helpDialog").showModal();$("closeHelp").onclick=$("d
 let wasRunning=true;$("newBtn").onclick=()=>{if(yearAdvance)return;wasRunning=running;setRunning(false);$("seed").value=world.seed==="Eden-01"?"Eden-02":"Mundo-"+Math.floor(Math.random()*90000+10000);$("newDialog").showModal();};
 $("randomSeed").onclick=()=>$("seed").value="Mundo-"+Math.random().toString(36).slice(2,9).toUpperCase();$("closeNew").onclick=e=>{e.preventDefault();$("newDialog").close();};$("cancelNew").onclick=()=>$("newDialog").close();
 $("newDialog").addEventListener("close",()=>setRunning(wasRunning));
-$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);period={...period,end:null,cursor:null};selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();lastEventKey="";lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
+$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);period={...period,...present()};yearOptions=0;$("span").value=String(period.span);selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();lastEventKey="";lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
 $("exportBtn").onclick=()=>{update();const data=Persistence.exportData(world);let blob=new Blob([data.json],{type:"application/json"}),url=URL.createObjectURL(blob),a=D.createElement("a");a.href=url;a.download=data.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 window.addEventListener("beforeunload",save);window.addEventListener("pagehide",save);window.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","BUTTON"].includes(D.activeElement?.tagName)&&!D.querySelector("dialog[open]")){e.preventDefault();setRunning(!running);}});
 new ResizeObserver(()=>{resize();chart();}).observe(area);paintBase();resize();update();setRunning(true);

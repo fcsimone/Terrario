@@ -469,7 +469,9 @@ test("arquivo distingue legado, lacunas, causas desconhecidas e ausência de obs
 test("arquivo mantém última linha desabitada e trata períodos vazios sem inventar zero", () => {
   const initial=sim.create();for(const p of initial.people){p.health=.01;p.hunger=100;}
   const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("yearBtn");app.click("openArchive");
-  assert.equal(app.elements.get("period").value,"1");
+  assert.equal(app.elements.get("period").value,"","year 2 has no records");
+  assert.match(app.text("archiveSummary"),/Não há registros para o ano 2\. Anos com dados: 1\./);
+  app.elements.get("period").value="1";app.elements.get("period").dispatch("change");
   assert.match(app.text("archiveSummary"),/concluído/);
   assert.match(app.elements.get("ledger").innerHTML,/Atualmente desabitado/);
   assert.match(app.elements.get("notes").innerHTML,/Ficou sem habitantes no dia 2 do ano 1/);
@@ -523,4 +525,69 @@ test("intervalo, data consultada e povoado são compartilhados pelas visões", (
   assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 2 · dia 360");
   assert.match(el("findings").innerHTML,/data-year="2" open/);
   app.click("toPresent");assert.match(app.text("historyRange"),/Ano 3 · dia 81$/);
+});
+
+test("total do mundo só soma populações da mesma data conhecida", () => {
+  const row=(townId,last,end,start)=>({version:1,townId,year:1,start,end,baseline:"observation",
+    born:0,hunger:0,age:0,unknown:0,out:0,low:0,peak:start,coverage:{first:1,last,days:last,ranges:[{first:1,last}]}});
+  const w={day:900,people:[],history:[],towns:[
+    {id:1,founded:1,pop:20,years:[row(1,360,20,18)]},{id:2,founded:1,pop:15,years:[row(2,300,15,12)]}]};
+  const points=archive.series(w).filter(p=>p.kind==="annual");
+  assert.deepEqual(points.map(p=>[p.day,p.pop]),[[1,30]],"20 on day 360 and 15 on day 300 are not 35");
+  assert.equal(archive.series(w,2).find(p=>p.day===300).pop,15);
+  assert.equal(archive.series(w,2).some(p=>p.day===360),false,"unknown is not zero");
+  w.towns[1].years=[row(2,300,0,12)];
+  assert.equal(archive.series(w).find(p=>p.day===360).pop,20,"an observed empty town counts as zero");
+});
+
+test("aceite Eden-01 ano 20: fechamentos anuais de mundo e Aurora", () => {
+  const w=archive.record(sim.create("Eden-01"));
+  while(w.day<7200){sim.step(w);archive.record(w);}
+  const at=(points,year)=>points.find(p=>p.day===year*360)?.pop;
+  assert.deepEqual([3,4,5].map(y=>at(archive.series(w),y)),[57,62,63]);
+  const aurora=w.towns.find(t=>t.name==="Aurora");
+  assert.deepEqual([3,4,5].map(y=>at(archive.series(w,aurora.id),y)),[19,21,22]);
+});
+
+test("aceite Vale: zero observado no dia da extinção", () => {
+  const w=archive.record(sim.create("Vale"));
+  while(w.people.length&&w.day<7200){sim.step(w);archive.record(w);}
+  const points=archive.series(w);
+  assert.equal(w.day,5091);
+  assert.deepEqual(points.slice(-2).map(p=>[p.day,p.pop,p.gap]),[[5090,22,false],[5091,0,false]]);
+  while(w.day<9000){sim.step(w);archive.record(w);}
+  assert.equal(archive.series(w).find(p=>p.day===5091).pop,0);
+});
+
+test("aceite save legado: lacuna marcada, sem dados antes da coleta", () => {
+  const w=sim.create();
+  const run=(until,record)=>{while(w.day<until){sim.step(w);if(record)archive.record(w);}};
+  run(100,false);archive.record(w);run(500,true);run(900,false);archive.record(w);run(1100,true);
+  w.history=[];
+  const points=archive.series(w);
+  assert.equal(points[0].day,100);
+  assert(points.find(p=>p.day===900).gap,"uncollected days break the line");
+  assert(!points.some(p=>p.day>500&&p.day<900));
+});
+
+test("anos escolhidos ficam fixos, inclusive ao consultar no presente e trocar de povoado", () => {
+  const initial=archive.record(sim.create());
+  for(let i=0;i<1599;i++){sim.step(initial);archive.record(initial);}
+  const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("playBtn");
+  const el=id=>app.elements.get(id),change=(id,value,type="change")=>{el(id).value=value;el(id).dispatch(type);};
+  change("cursor",el("cursor").max,"input");
+  let range=app.text("historyRange");const saved=app.world();
+  app.click("stepBtn");assert.equal(app.text("historyRange"),range,"consulting at the present freezes the window");
+  app.click("toPresent");assert.notEqual(app.text("historyRange"),range);
+  change("fromYear","2");change("toYear","3");
+  assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 3 · dia 360");
+  assert.equal(el("span").value,"custom");
+  app.probe.selectTown(initial.towns[2].id);app.probe.selectTown(initial.towns[0].id);app.click("stepBtn");
+  assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 3 · dia 360");
+  app.click("openArchive");assert.equal(el("period").value,"3","no cursor: year of the window end");
+  app.click("closeArchive");
+  change("cursor","0","input");app.click("openArchive");assert.equal(el("period").value,"2","cursor year");
+  app.click("closeArchive");
+  const still=app.world();change("cursor","5","input");assert.deepEqual(app.world(),still);
+  assert.equal(saved.day,1600);
 });

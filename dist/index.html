@@ -68,7 +68,8 @@
  <section class="bottom-grid">
    <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2 id="historyTitle">História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div>
      <div class="chart-controls" role="group" aria-label="Intervalo do gráfico">
-       <label for="span">Intervalo</label><select id="span"><option value="360">1 ano</option><option value="1800" selected>5 anos</option><option value="7200">20 anos</option><option value="0">Tudo</option></select>
+       <label for="span">Intervalo</label><select id="span"><option value="360">1 ano</option><option value="1800" selected>5 anos</option><option value="7200">20 anos</option><option value="0">Tudo</option><option value="custom" disabled>Anos escolhidos</option></select>
+       <label for="fromYear">De</label><select id="fromYear"></select><label for="toYear">até</label><select id="toYear"></select>
        <button class="step-btn" id="windowBack" aria-label="Mover intervalo para o passado">◀</button><button class="step-btn" id="windowForward" aria-label="Mover intervalo para o presente">▶</button>
        <button class="step-btn" id="toPresent">Voltar ao presente</button>
      </div>
