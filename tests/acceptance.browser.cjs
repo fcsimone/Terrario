@@ -158,6 +158,33 @@ async function main() {
       await extinct.context.close();
       report.scenarios.push({scenario:"T06 rótulos e indicadores",width});
     }
+    // T06-1: the text can wrap inside the card without causing overflow.
+    for(const [width,percentSize] of [[390,"23px"],[360,"23px"],[900,"25px"],[1366,"29px"]]) {
+      const extinct=await open({world:vale,width});
+      const health=extinct.page.locator("#health");
+      assert.equal(await health.textContent(),"Indisponível");
+      const {lines,fits}=await health.evaluate(el=>{
+        const range=document.createRange();
+        range.selectNodeContents(el);
+        const rects=[...range.getClientRects()];
+        const card=el.closest(".metric").getBoundingClientRect();
+        return {
+          lines:new Set(rects.map(rect=>Math.round(rect.top))).size,
+          fits:rects.every(rect=>rect.left>=card.left && rect.right<=card.right &&
+            rect.top>=card.top && rect.bottom<=card.bottom)
+        };
+      });
+      assert.equal(lines,1,`“Indisponível” deve ocupar uma linha a ${width} px`);
+      assert(fits,`“Indisponível” deve caber no cartão a ${width} px`);
+      await extinct.context.close();
+
+      const inhabited=await open({world:populated,width});
+      const percent=inhabited.page.locator("#health");
+      assert.equal(await percent.textContent(),"100%");
+      assert.equal(await percent.evaluate(el=>getComputedStyle(el).fontSize),percentSize);
+      await inhabited.context.close();
+      report.scenarios.push({scenario:"T06-1 saúde média em uma linha",width});
+    }
     // T04: real 20-year retention plus a legacy event before collection.
     const chronicle=advance(archive.record(sim.create("Eden-01")),7199);
     const yearOf=day=>Math.ceil(day/360);

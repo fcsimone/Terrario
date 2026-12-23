@@ -559,7 +559,9 @@ function update(){
  $("foodNote").textContent=s.pop
   ?(s.food/s.pop).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" unidades por habitante"
   :"Por habitante: indisponível";
- $("health").textContent=s.pop?s.health+"%":"Indisponível";
+ const health=$("health");
+ health.textContent=s.pop?s.health+"%":"Indisponível";
+ health.classList.toggle("health-unavailable",!s.pop);
  $("healthNote").textContent=s.pop?"Dos habitantes vivos neste momento":"Sem habitantes vivos";
  const balance=s.births-s.deaths;
  $("popChange").textContent=(balance>0?"+":"")+fmt(balance)+" desde a fundação (nascimentos − mortes)";
