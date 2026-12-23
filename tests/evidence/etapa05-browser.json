@@ -1,0 +1,45 @@
+{
+  "scenarios": [
+    {
+      "width": 1366,
+      "markerLabelAndLists": true,
+      "touch": false,
+      "keyboard": true,
+      "focusAcrossUpdates": true,
+      "layersPreserveSelection": true,
+      "dragPreservesSelection": true,
+      "labelsAvoidControls": true,
+      "noOverflow": true,
+      "readOnlyNavigation": true
+    },
+    {
+      "width": 390,
+      "markerLabelAndLists": true,
+      "touch": true,
+      "keyboard": true,
+      "focusAcrossUpdates": true,
+      "layersPreserveSelection": true,
+      "dragPreservesSelection": true,
+      "labelsAvoidControls": true,
+      "noOverflow": true,
+      "readOnlyNavigation": true
+    },
+    {
+      "emptyTown": true,
+      "lastObservedYear": true,
+      "personDeathFallback": true,
+      "emptyTownLocation": true
+    },
+    {
+      "realMigrationDay": 2499,
+      "personMigrationFallback": true,
+      "colonyOriginNavigation": true
+    },
+    {
+      "legacySave": true,
+      "partialCoverage": true
+    }
+  ],
+  "errors": [],
+  "browser": "159.0.4402.78"
+}

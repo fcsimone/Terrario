@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Observe civilizações emergirem em um mundo simulado.">
+<title>Terrário — Observatório de Civilizações</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="header">
+ <div class="brand"><div class="brandmark" aria-hidden="true"><i></i><i></i><i></i></div><div><span class="brandname">terrário<span>.</span></span><small>OBSERVATÓRIO DE CIVILIZAÇÕES</small></div></div>
+ <div class="world-id"><span class="world-dot"></span><div><span class="eyebrow">MUNDO ATUAL</span><strong id="worldName">Eden-01</strong></div></div>
+ <div class="header-actions"><button id="helpBtn" class="icon-button" title="Sobre a simulação" aria-label="Sobre a simulação">?</button><button id="newBtn" class="btn subtle"><span>＋</span> Novo mundo</button></div>
+</header>
+<main>
+ <section class="topline">
+   <div><span class="eyebrow green">MUNDO VIVO</span><h1><span id="headline">O começo de tudo</span></h1><p>Selecione um povoado para investigar sua história.</p></div>
+   <div class="timeline"><div class="time-date"><span class="eyebrow">CALENDÁRIO</span><strong id="date">Ano 1 · dia 1</strong><small id="season">Primavera · Temperado</small></div><div class="clock-icon" id="seasonIcon" aria-hidden="true">✳</div></div>
+ </section>
+ <section class="metrics" aria-label="Indicadores do mundo">
+ <div class="metric"><span class="metric-icon population">◉</span><div><span>População</span><strong id="pop">48</strong><small id="popChange">habitantes vivos</small></div><canvas id="spark" width="106" height="50" aria-label="Histórico da população"></canvas></div>
+ <div class="metric"><span class="metric-icon settlement">⌂</span><div><span>Assentamentos</span><strong id="towns">3</strong><small>comunidades ativas</small></div></div>
+ <div class="metric"><span class="metric-icon food">✦</span><div><span>Alimentos</span><strong id="food">380</strong><small id="foodNote">unidades em estoque</small></div></div>
+ <div class="metric"><span class="metric-icon health">♡</span><div><span>Saúde média</span><strong id="health">100%</strong><small id="healthNote">da população</small></div></div>
+ </section>
+ <section class="workspace">
+ <div class="map-panel">
+   <div class="panel-head map-head">
+      <div><span class="eyebrow">TERRITÓRIO</span><h2 id="mapTitle">Mapa do mundo</h2></div>
+      <div class="layer-controls" role="group" aria-label="Camada do mapa">
+        <button class="layer active" data-layer="terrain" aria-pressed="true">Paisagem</button><button class="layer" data-layer="territory" aria-pressed="false">Territórios</button><button class="layer" data-layer="food" aria-pressed="false">Alimentos</button>
+      </div>
+   </div>
+   <div class="map-area" id="mapArea">
+     <canvas id="map" aria-label="Mapa interativo do mundo" aria-describedby="mapHelp" tabindex="0"></canvas>
+     <div class="map-tools"><button id="zoomIn" aria-label="Ampliar mapa" title="Ampliar">＋</button><button id="zoomOut" aria-label="Reduzir mapa" title="Reduzir">−</button><button id="zoomReset" aria-label="Centralizar mapa" title="Centralizar">◎</button></div>
+     <div class="map-label"><span class="live-dot"></span><span id="mapState">SIMULAÇÃO AO VIVO</span></div>
+     <div id="hoverTip" class="map-tooltip" hidden></div>
+    </div>
+    <div class="map-footer"><div class="legend" id="legend"><span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span></div><span id="coords" class="coords">76 × 49 células</span></div>
+    <p class="map-help" id="mapHelp">Selecione um marcador, um nome no mapa ou um povoado nas listas. No mapa ampliado, arraste ou use as setas. Escape limpa a seleção.</p>
+    <p id="selectionStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="transport">
+       <div class="transport-main"><button id="playBtn" class="play-btn" title="Pausar ou continuar" aria-label="Pausar">Ⅱ</button><div><strong id="runText">Em evolução</strong><small id="runDetail">O mundo segue seu curso.</small></div></div>
+       <div class="speed-controls" role="group" aria-label="Velocidade"><button class="speed active" data-speed="1">1×</button><button class="speed" data-speed="3">3×</button><button class="speed" data-speed="10">10×</button><button class="speed" data-speed="30">30×</button></div>
+       <button class="step-btn" id="yearBtn" title="Avançar 360 dias e pausar" aria-describedby="yearStatus">+ 1 ano</button><button class="step-btn" id="stepBtn" title="Avançar um dia" aria-label="Avançar um dia">+ 1 dia</button>
+    </div>
+    <div class="year-feedback" id="yearFeedback" hidden><progress id="yearProgress" max="360" value="0" aria-label="Dias do avanço anual calculados"></progress><span id="yearStatus" role="status" aria-live="polite" aria-atomic="true"></span></div>
+ </div>
+ <aside class="side">
+   <section class="panel inquiry">
+    <div class="panel-head"><div><span class="eyebrow green">INVESTIGAÇÃO</span><h2 id="focusName" tabindex="-1">Povoados</h2></div><button id="allTowns" class="text-btn" hidden>Todos</button></div>
+    <div id="findings"></div>
+    <button id="openArchive" class="btn subtle">Comparar povoados ↗</button>
+   </section>
+   <section class="panel chronicle">
+      <div class="panel-head"><div><span class="eyebrow">REGISTRO HISTÓRICO</span><h2>Crônica do mundo</h2></div><span class="event-count" id="eventCount">0</span></div>
+      <div class="event-list" id="eventList" aria-live="polite"></div>
+      <div class="chronicle-footer"><span class="live-dot"></span> Os acontecimentos são registrados automaticamente.</div>
+   </section>
+   <section class="panel inspector">
+      <div class="panel-head"><div><span class="eyebrow">EXPLORAR</span><h2 id="inspectTitle" tabindex="-1">Assentamentos</h2></div><button id="backBtn" class="text-btn" hidden>Todos</button></div>
+      <div id="inspectBody"></div>
+   </section>
+ </aside>
+ </section>
+ <section class="bottom-grid">
+   <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2>História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div><canvas id="history" height="155" aria-label="Gráfico da evolução da população"></canvas><div class="history-footer"><span><i class="chart-key"></i> População total</span><span id="historyRange">Dia 1 – 1</span></div></section>
+   <section class="panel world-panel"><div class="panel-head"><div><span class="eyebrow">ESTATÍSTICAS</span><h2>Ciclos da vida</h2></div></div><div class="life-stats"><div><span>Nascimentos</span><strong class="green" id="births">0</strong></div><div><span>Mortes</span><strong class="red" id="deaths">0</strong></div><div><span>Migrações</span><strong id="migrations">0</strong></div><div><span>Madeira</span><strong id="wood">0</strong></div></div><div class="save-row"><span id="saveStatus"><i class="live-dot"></i> Salvo neste navegador</span><button class="text-btn" id="exportBtn">Exportar dados</button></div></section>
+ </section>
+ <footer>Terrário <span>—</span> Um experimento de vida emergente. <span class="footer-right">As regras são simples. As histórias, não.</span></footer>
+</main>
+<dialog id="archive" aria-labelledby="archiveTitle" aria-describedby="archiveIntro">
+ <div class="modal-top"><span class="eyebrow green">ARQUIVO DO MUNDO</span><button class="icon-button" id="closeArchive" aria-label="Fechar balanço dos povoados">×</button></div>
+ <h2 id="archiveTitle">Balanço dos povoados</h2>
+ <p id="archiveIntro">Escolha um povoado para localizá-lo no mapa e consultar sua crônica. O relógio fica pausado durante a consulta e volta ao estado anterior ao fechar.</p>
+ <label for="period">Período</label> <select id="period"></select>
+ <p id="archiveSummary" role="status" aria-live="polite" aria-atomic="true"></p>
+ <div class="scroll" id="archiveScroll" role="region" tabindex="0" aria-label="Tabela de balanço com rolagem horizontal" aria-describedby="archiveHelp"><table><caption class="sr-only">Balanço anual por povoado e cobertura das observações</caption><thead><tr><th scope="col">Povoado</th><th scope="col">Início</th><th scope="col">Nascimentos</th><th scope="col">Mortes por fome</th><th scope="col">Mortes por idade</th><th scope="col">Saídas</th><th scope="col">Fim</th><th scope="col">Dias críticos</th><th scope="col">Cobertura</th></tr></thead><tbody id="ledger"></tbody></table></div>
+ <p id="archiveHelp">Em telas estreitas, role a tabela para os lados ou use as setas com o foco nela. Saídas contam os fundadores de novos povoados. Dias críticos são dias observados com moradores vivos e menos de duas unidades de alimento por pessoa ao final do dia; indicam risco de escassez.</p>
+ <div id="notes"></div>
+</dialog>
+<dialog id="newDialog">
+ <form id="newForm" method="dialog"><div class="modal-top"><span class="eyebrow green">NOVA SIMULAÇÃO</span><button class="icon-button" value="cancel" id="closeNew" aria-label="Fechar">×</button></div><h2>Crie outro universo.</h2><p>Uma semente gera um mundo próprio. O progresso do mundo atual será substituído.</p><label for="seed">Semente do mundo</label><div class="seed-row"><input id="seed" name="seed" maxlength="36" required value="Eden-02"><button type="button" class="btn subtle" id="randomSeed">Aleatória</button></div><div class="modal-actions"><button type="button" id="cancelNew" class="btn subtle">Cancelar</button><button type="submit" id="createWorld" class="btn primary">Criar mundo</button></div></form>
+</dialog>
+<dialog id="helpDialog"><div class="modal-top"><span class="eyebrow green">SOBRE O EXPERIMENTO</span><button class="icon-button" id="closeHelp" aria-label="Fechar">×</button></div><h2>Observe, não controle.</h2><p>Cada habitante tem idade, saúde, curiosidade e solidariedade. Suas decisões diárias afetam seu povoado e o ambiente.</p><div class="help-list"><div><b>Recursos</b><p>Alimentos e madeira se regeneram, dependendo do ambiente e da estação. As pessoas precisam de alimentos todos os dias.</p></div><div><b>Sociedade</b><p>As comunidades constroem moradias, crescem, trocam recursos, sofrem escassez e podem fundar novos assentamentos.</p></div><div><b>Tempo</b><p>Um ano tem 360 dias. Você pode pausar, acelerar, olhar os mapas temáticos e selecionar um assentamento para observar seus habitantes.</p></div><div><b>Limites</b><p>Este é um modelo experimental, não uma previsão da sociedade humana. Tudo acontece localmente, sem IA generativa; o mundo é salvo neste navegador.</p></div></div><button class="btn primary" id="doneHelp">Voltar ao mundo</button></dialog>
+<script src="sim.js"></script><script src="archive.js"></script><script src="app.js"></script>
+</body>
+</html>
