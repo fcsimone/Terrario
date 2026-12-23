@@ -129,7 +129,7 @@ const Archive = (() => {
   }
   // What the yearly ledger actually knows about one settlement: dated
   // populations at the limits of each row, plus the days it covered.
-  function ledger(s) {
+  function ledger(s, today) {
     const values = new Map(), partial = new Set(), ranges = [];
     let emptySince = null;
     for (const r of (s.years || []).filter(current).sort((a,b) => a.year - b.year)) {
@@ -138,7 +138,14 @@ const Archive = (() => {
       const startDay = r.baseline === "previous-day" ? first - 1 : first;
       if (!values.has(startDay)) values.set(startDay, r.start);
       values.set(last, r.end);
-      if (first !== yearStart || days !== last - first + 1) partial.add(last).add(startDay);
+      // A year is partial when it starts late, has holes or stops before its end
+      // (or before today). An emptied settlement has nothing left to observe.
+      const early = r.end !== 0 && last < Math.min(today, r.year * YEAR);
+      if (first !== yearStart || days !== last - first + 1 || early) {
+        partial.add(last);
+        // A start carried from the previous year's close stays as that year left it.
+        if (startDay >= yearStart) partial.add(startDay);
+      }
       if (r.emptyDay) { values.set(r.emptyDay, 0); emptySince ??= r.emptyDay; }
       if (r.end === 0) emptySince ??= last;
       for (const range of r.coverage.ranges) {
@@ -169,7 +176,7 @@ const Archive = (() => {
       detail.push({day:h.day, pop, kind:"detail", gap:!!previous && h.day - previous.day > 5});
     }
     const limit = detail.length ? detail[0].day : w.day;
-    const books = new Map(w.towns.map(s => [s.id, ledger(s)]));
+    const books = new Map(w.towns.map(s => [s.id, ledger(s, w.day)]));
     const wanted = town ? [books.get(townId)] : [...books.values()];
     const days = [...new Set([...books.values()].flatMap(b => [...b.values.keys()]))].sort((a,b) => a-b);
     const yearly = [];
