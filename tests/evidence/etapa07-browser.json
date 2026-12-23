@@ -1,0 +1,95 @@
+{
+  "scenarios": [
+    {
+      "width": 1366,
+      "seed": "São João",
+      "start": 1,
+      "end": 362,
+      "archiveBothYears": true,
+      "numbersExact": true,
+      "continuousBalance": true,
+      "keyboardFocus": true,
+      "tableScroll": false,
+      "noOverflow": true,
+      "readOnlyNavigation": true,
+      "nativeExport": true,
+      "closeReopen": true,
+      "clockRestored": true
+    },
+    {
+      "width": 390,
+      "seed": "São João",
+      "start": 1,
+      "end": 362,
+      "archiveBothYears": true,
+      "numbersExact": true,
+      "continuousBalance": true,
+      "keyboardFocus": true,
+      "tableScroll": true,
+      "noOverflow": true,
+      "readOnlyNavigation": true,
+      "nativeExport": true,
+      "closeReopen": true,
+      "clockRestored": true
+    },
+    {
+      "prototype": true,
+      "lateCoverage": true,
+      "gaps": true,
+      "unknownCauses": true,
+      "unverifiedRows": true,
+      "unavailableRows": true
+    },
+    {
+      "noTowns": true,
+      "emptyArchive": true,
+      "disabledPeriod": true,
+      "emptyKeyboard": true
+    },
+    {
+      "fixture": "extincao",
+      "day": 361,
+      "population": 0,
+      "latestYear": 1,
+      "archiveExact": true,
+      "noOverflow": true
+    },
+    {
+      "fixture": "20-anos",
+      "day": 7200,
+      "population": 69,
+      "latestYear": 20,
+      "archiveExact": true,
+      "noOverflow": true
+    },
+    {
+      "failure": "invalid-json",
+      "usable": true,
+      "archive": true,
+      "export": true
+    },
+    {
+      "failure": "blocked",
+      "usable": true,
+      "archive": true,
+      "export": true
+    },
+    {
+      "failure": "quota",
+      "usable": true,
+      "archive": true,
+      "export": true
+    },
+    {
+      "protocol": "file:",
+      "storage": true,
+      "closeReopen": true,
+      "archive": true,
+      "resourcesLocal": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "browser": "159.0.4402.78",
+  "platform": "win32"
+}

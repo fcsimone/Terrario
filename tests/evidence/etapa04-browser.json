@@ -1,0 +1,36 @@
+{
+  "scenarios": [
+    {
+      "start": 1,
+      "end": 361,
+      "width": 1366,
+      "exactWorldAndArchive": true,
+      "paintingBetweenBatches": true,
+      "frames": 88,
+      "sameOriginReload": true,
+      "nativeDownload": true,
+      "keyboardAndDialog": true,
+      "noOverflow": true
+    },
+    {
+      "start": 150,
+      "end": 510,
+      "width": 390,
+      "exactWorldAndArchive": true,
+      "paintingBetweenBatches": true,
+      "frames": 87,
+      "sameOriginReload": true,
+      "nativeDownload": true,
+      "keyboardAndDialog": true,
+      "noOverflow": true
+    },
+    {
+      "start": 1,
+      "end": 361,
+      "extinctionDay": 2,
+      "exactWorldAndArchive": true
+    }
+  ],
+  "errors": [],
+  "browser": "159.0.4402.78"
+}
