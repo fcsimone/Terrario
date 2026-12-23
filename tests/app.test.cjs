@@ -25,6 +25,7 @@ function openApp(saved, getStorage = () => saved) {
   class Element {
     constructor(tagName = "DIV") { this.tagName = tagName; this.listeners = new Map(); this.attributes = {}; this.value = "";
       this.textContent = ""; this.innerHTML = ""; this.scrollTop = 0; this.clientWidth = 800; this.disabled = false;
+      this.children = []; this.parentNode = null;
       this.classList = {toggle() {}, add() {}, remove() {}}; this.style = {}; }
     setAttribute(key, value) { this.attributes[key] = value; }
     getContext() { return context2d; }
@@ -32,7 +33,22 @@ function openApp(saved, getStorage = () => saved) {
     addEventListener(type, handler) { if (!this.listeners.has(type)) this.listeners.set(type, []); this.listeners.get(type).push(handler); }
     dispatch(type, props = {}) { const event = {preventDefault() {}, ...props};
       this["on" + type]?.(event); for (const handler of this.listeners.get(type) || []) handler(event); }
-    contains() { return false; }
+    get firstChild() { return this.children[0] || null; }
+    get nextSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this)+1] || null; }
+    add(option) { this.append(option); }
+    append(child) { this.insertBefore(child,null); }
+    insertBefore(child,next) {
+      child.remove();
+      this.children.splice(next?this.children.indexOf(next):this.children.length,0,child);
+      child.parentNode=this;
+    }
+    remove() {
+      if(!this.parentNode)return;
+      const siblings=this.parentNode.children;
+      siblings.splice(siblings.indexOf(this),1);
+      this.parentNode=null;
+    }
+    contains(child) { return child===this||this.children.some(el=>el.contains(child)); }
     querySelectorAll() { return []; }
     querySelector() { return new Element(); }
     getAttribute(key) { return this.attributes[key]; }
@@ -48,7 +64,7 @@ function openApp(saved, getStorage = () => saved) {
   const document = {getElementById: id => elements.get(id), createElement: tag => new Element(tag.toUpperCase()),
     querySelectorAll: selector => selector === ".speed" ? speeds : [], querySelector: () => [...elements.values()].find(e => e.open) || null,
     activeElement: {tagName: "MAIN"}};
-  const context = {Terrarium: sim, document, performance: {now: () => now}, devicePixelRatio: 1, Blob,
+  const context = {Terrarium: sim, document, performance: {now: () => now}, devicePixelRatio: 1, Blob, Option: Element,
     URL: {createObjectURL(blob) { const url = "blob:" + blobs.size; blobs.set(url, blob); return url; }, revokeObjectURL(url) { blobs.delete(url); }},
     setTimeout: fn => tasks.push(fn), requestAnimationFrame: fn => nextFrame = fn,
     ResizeObserver: class { observe() {} },
@@ -345,9 +361,15 @@ test("investigação usa atribuição estável, calendário e texto seguro sem i
   const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("playBtn");
   app.probe.selectTown(town.id);
   const text=app.elements.get("findings").innerHTML;
-  assert.match(text,/Troca bilateral/);assert.match(text,/&lt;script&gt;/);
-  assert.doesNotMatch(text,/Apenas outro|Legado/);
-  assert.match(app.elements.get("eventList").innerHTML,/Legado/);
+  assert.match(text,/Abrir crônica do povoado/);
+  assert.doesNotMatch(text,/Troca bilateral|Apenas outro|Legado/);
+  const eventList=app.elements.get("eventList");
+  assert.match(eventList.children.map(row=>row.innerHTML).join(""),/Legado/);
+  app.elements.get("findings").dispatch("click",{target:{closest:()=>({dataset:{chronicle:String(town.id)}})}});
+  assert.equal(app.elements.get("eventTown").value,String(town.id));
+  const local=eventList.children.map(row=>row.innerHTML).join("");
+  assert.match(local,/Troca bilateral/);assert.match(local,/&lt;script&gt;/);
+  assert.doesNotMatch(local,/Apenas outro|Legado/);
   assert.match(text,/Fundação: Ano 1 · dia 1/);assert.match(text,/1 dias observados/);
   assert.match(text,/0 mortes por fome/);assert.match(text,/Anos ausentes estão indisponíveis/);
 });

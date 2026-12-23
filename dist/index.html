@@ -55,9 +55,16 @@
     <button id="openArchive" class="btn subtle">Comparar povoados ↗</button>
    </section>
    <section class="panel chronicle">
-      <div class="panel-head"><div><span class="eyebrow">REGISTRO HISTÓRICO</span><h2>Crônica do mundo</h2></div><span class="event-count" id="eventCount">0</span></div>
-      <div class="event-list" id="eventList" aria-live="polite"></div>
-      <div class="chronicle-footer"><span class="live-dot"></span> Os acontecimentos são registrados automaticamente.</div>
+      <div class="panel-head"><div><span class="eyebrow">REGISTRO HISTÓRICO</span><h2>Crônica do mundo</h2></div><span class="event-count" id="eventCount" role="status"></span></div>
+      <div class="chronicle-filters" role="group" aria-label="Filtros da crônica">
+        <label>Ano inicial <select id="eventFrom"><option value="">Sem limite</option></select></label>
+        <label>Ano final <select id="eventTo"><option value="">Sem limite</option></select></label>
+        <label>Povoado <select id="eventTown"><option value="">Todos</option></select></label>
+        <label>Categoria <select id="eventType"><option value="">Todas</option></select></label>
+        <button class="btn subtle" id="clearEvents" type="button">Limpar filtros</button>
+      </div>
+      <div class="event-list" id="eventList" role="region" aria-label="Eventos da crônica" tabindex="0"></div>
+      <div class="chronicle-footer"><p id="eventBounds"></p><p>O motor registra acontecimentos seletivamente.</p></div>
    </section>
    <section class="panel inspector">
       <div class="panel-head"><div><span class="eyebrow">EXPLORAR</span><h2 id="inspectTitle" tabindex="-1">Assentamentos</h2></div><button id="backBtn" class="text-btn" hidden>Todos</button></div>
@@ -74,7 +81,7 @@
        <button class="step-btn" id="toPresent">Voltar ao presente</button>
      </div>
      <canvas id="history" height="155" aria-label="Gráfico da população. Use o controle abaixo para consultar datas."></canvas>
-     <div class="chart-cursor"><input type="range" id="cursor" min="0" max="0" step="1" value="0" aria-label="Data consultada no gráfico"><p id="readout"></p><p id="windowNote" hidden></p></div>
+     <div class="chart-cursor"><input type="range" id="cursor" min="0" max="0" step="1" value="0" aria-label="Data consultada no gráfico"><p id="readout"></p><p id="eventHistory" tabindex="-1" hidden></p><p id="windowNote" hidden></p></div>
      <div class="history-footer"><span><i class="chart-key"></i> <span id="chartSeries">População total</span> · linha tracejada: resumo anual</span><span id="historyRange">Dia 1 – 1</span></div></section>
    <section class="panel world-panel"><div class="panel-head"><div><span class="eyebrow">ESTATÍSTICAS</span><h2>Ciclos da vida</h2></div></div><div class="life-stats"><div><span>Nascimentos</span><strong class="green" id="births">0</strong></div><div><span>Mortes</span><strong class="red" id="deaths">0</strong></div><div><span>Migrações</span><strong id="migrations">0</strong></div><div><span>Madeira</span><strong id="wood">0</strong></div></div><div class="save-row"><span id="saveStatus"><i class="live-dot"></i> Salvo neste navegador</span><button class="text-btn" id="exportBtn">Exportar dados</button></div></section>
  </section>

@@ -87,6 +87,146 @@ async function main() {
         if(r?.verified)assert(cells[7].includes(r.coverage.days.toLocaleString("pt-BR")+" dias observados"));
       }
     }
+    // T04: real 20-year retention plus a legacy event before collection.
+    const chronicle=advance(archive.record(sim.create("Eden-01")),7199);
+    const yearOf=day=>Math.ceil(day/360);
+    const dateOf=day=>"Ano "+yearOf(day)+" · dia "+((day-1)%360+1);
+    const exact=chronicle.events.find(e=>e.type==="birth"&&archive.series(chronicle,e.townIds[0]).some(p=>p.day===e.day));
+    const earlyNature=chronicle.events.find(e=>e.type==="nature"&&yearOf(e.day)===11&&e.day%90===1);
+    assert(exact&&earlyNature);
+    for(const width of [1366,390]) {
+      const {context,page}=await open({world:chronicle,width});
+      const activate=locator=>width===390?locator.tap():locator.click();
+      const filter=(id,value)=>page.locator("#event"+id).selectOption(String(value));
+      const rows=page.locator("#eventList .event"), note=page.locator("#eventHistory");
+      const eventButton=e=>page.getByRole("button",{name:"Ver no gráfico: "+e.title+", "+dateOf(e.day),exact:true});
+      const checkJump=async (e,title)=>{
+        const year=yearOf(e.day);
+        await focus(page,"eventHistory");
+        assert.equal(await page.locator("#historyTitle").textContent(),title);
+        assert.equal(await page.locator("#historyRange").textContent(),dateOf((year-1)*360+1)+" – "+dateOf(year*360));
+        assert.equal(await page.locator("#mapDate").textContent(),dateOf(7200));
+      };
+      assert.equal(await page.locator("#eventCount").textContent(),"180 de 180 registros");
+      assert.equal(await rows.count(),180);
+      assert.deepEqual(await rows.locator("time").allTextContents(),chronicle.events.map(e=>dateOf(e.day)));
+      const bounds=await page.locator("#eventBounds").textContent();
+      assert(bounds.includes(dateOf(chronicle.events.at(-1).day))&&bounds.includes(dateOf(chronicle.events[0].day)));
+      assert.match(await page.locator(".chronicle-footer").textContent(),/seletivamente/);
+      const hiddenBefore=chronicle.events[45];
+      assert.equal(await rows.nth(45).locator("strong").textContent(),hiddenBefore.title);
+      await activate(rows.nth(45).locator("button"));
+      await checkJump(hiddenBefore,"História demográfica");
+      assert.match(await note.textContent(),/Observação mais próxima em Ano 16 · dia 5 \(amostra de 5 em 5 dias\)/);
+
+      // Enter the filters with Tab, change a native select by keyboard and check focus.
+      await page.locator("#openArchive").focus();
+      await page.keyboard.press("Tab");await focus(page,"eventFrom");
+      assert.equal(await page.locator("#eventFrom").evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
+      await page.keyboard.press("a");
+      assert.equal(await page.locator("#eventFrom").inputValue(),"1");
+      await filter("From",20);
+      await page.keyboard.press("Tab");await focus(page,"eventTo");
+      await filter("To",1);
+      assert.equal(await page.locator("#eventFrom").inputValue(),"1");
+      await filter("From",20);
+      assert.equal(await page.locator("#eventTo").inputValue(),"20");
+      await page.keyboard.press("Tab");await focus(page,"eventTown");
+      await page.keyboard.press("Tab");await focus(page,"eventType");
+      assert.deepEqual(await page.locator("#eventType option").allTextContents(),
+        ["Todas","Mundo","Fundação","Natureza","Crescimento","Nascimento","Perda","Tensão","Troca"]);
+
+      const pair=chronicle.events.find(e=>e.type==="trade"&&e.townIds.length===2);
+      await filter("Type","trade");
+      for(const id of pair.townIds){
+        await filter("Town",id);
+        const matching=chronicle.events.filter(e=>yearOf(e.day)===20&&e.type==="trade"&&e.townIds.includes(id));
+        assert.equal(await rows.count(),matching.length);
+        assert.equal(await page.locator("#eventCount").textContent(),matching.length+" de 180 registros");
+        await activate(eventButton(pair));
+        await checkJump(pair,"História de "+chronicle.towns.find(t=>t.id===id).name);
+      }
+      await filter("Type","nature");
+      assert.equal(await rows.count(),0);
+      assert.match(await page.locator("#eventList").textContent(),/Nenhum evento/);
+      await page.locator("#clearEvents").focus();await page.keyboard.press("Enter");
+      for(const id of ["From","To","Town","Type"])assert.equal(await page.locator("#event"+id).inputValue(),"");
+      await activate(eventButton(pair));await checkJump(pair,"História demográfica");
+      assert.equal(await page.locator("#allTowns").isHidden(),true);
+
+      await eventButton(exact).focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await eventButton(exact).evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
+      await page.keyboard.press("Enter");
+      await checkJump(exact,"História de "+chronicle.towns.find(t=>t.id===exact.townIds[0]).name);
+      assert.match(await note.textContent(),/Observação na data do evento/);
+      assert((await page.locator("#readout").textContent()).startsWith(dateOf(exact.day)));
+      await activate(eventButton(earlyNature));
+      await checkJump(earlyNature,"História demográfica");
+      assert.match(await note.textContent(),/Observação mais próxima em Ano 11 · dia 360 \(resumo anual\)/);
+      await activate(page.locator("#toPresent"));
+      assert.equal(await note.isHidden(),true);
+      assert.equal(await page.locator("#toPresent").isDisabled(),true);
+      assert((await page.locator("#readout").textContent()).startsWith(dateOf(7200)));
+
+      const emptyTown=chronicle.towns.find(t=>!t.pop);
+      await activate(page.locator('#findings [data-town="'+emptyTown.id+'"]'));
+      await activate(page.getByRole("button",{name:"Abrir crônica do povoado"}));
+      await focus(page,"eventTown");
+      assert.equal(await page.locator("#eventTown").inputValue(),String(emptyTown.id));
+      const local=chronicle.events.filter(e=>e.townIds?.includes(emptyTown.id));
+      assert.equal(await rows.count(),local.length);
+      const raw=await page.evaluate(key=>localStorage.getItem(key),STORE);
+      assert.equal(raw,JSON.stringify(chronicle));
+      const exported=page.waitForEvent("download");
+      await activate(page.locator("#exportBtn"));
+      assert.equal(JSON.stringify(JSON.parse(await fs.readFile(await (await exported).path(),"utf8"))),raw);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+
+      // Day 7201 emits a season event. Keep the focused DOM node and viewport anchor.
+      await activate(page.locator("#clearEvents"));
+      await filter("Type","nature");
+      const oldButton=rows.nth(10).locator("button");
+      await oldButton.focus();
+      const rowHandle=await oldButton.elementHandle();
+      const position=el=>el.getBoundingClientRect().top-el.closest("#eventList").getBoundingClientRect().top;
+      const offset=await rowHandle.evaluate(position);
+      assert(await page.locator("#eventList").evaluate(el=>el.scrollTop)>0);
+      await page.evaluate(()=>document.getElementById("playBtn").click());
+      await page.waitForFunction(()=>document.querySelector("#eventList time").textContent==="Ano 21 · dia 1");
+      await page.evaluate(()=>document.getElementById("playBtn").click());
+      assert.equal(await page.locator("#eventType").inputValue(),"nature");
+      assert(await rowHandle.evaluate(el=>el===document.activeElement));
+      assert(Math.abs(await rowHandle.evaluate(position)-offset)<=1);
+      await context.close();
+      report.scenarios.push({width,chronicle:true,retained:180,keyboard:true,
+        pointer:width===390?"touch":"mouse",combinedFilters:true,exact:true,nearest:true,
+        annual:true,readOnly:true,liveFocusAndScroll:true});
+    }
+
+    const chronicleLegacy=JSON.parse(await fs.readFile(path.join(__dirname,"fixtures/prototype-v1.json"),"utf8"));
+    const oldEvent={day:1,type:"loss",title:"Registro legado sem povoado",detail:"Anterior à coleta."};
+    chronicleLegacy.events.unshift(oldEvent);
+    chronicleLegacy.history=chronicleLegacy.history.filter(sample=>sample.day>=721);
+    for(const width of [1366,390]){
+      const {context,page}=await open({world:chronicleLegacy,width});
+      await page.locator("#eventType").selectOption("loss");
+      const oldButton=page.getByRole("button",{name:/Registro legado sem povoado/});
+      assert.equal(await oldButton.count(),1);
+      await page.locator("#eventTown").selectOption(String(chronicleLegacy.towns[0].id));
+      assert.equal(await oldButton.count(),0);
+      await page.locator("#eventTown").selectOption("");
+      if(width===390)await oldButton.tap();
+      else await oldButton.click();
+      await focus(page,"eventHistory");
+      assert.match(await page.locator("#eventHistory").textContent(),/Sem observações no ano do evento/);
+      assert.equal(await page.locator("#cursor").isDisabled(),true);
+      assert.equal(await page.locator("#historyRange").textContent(),"Ano 1 · dia 1 – Ano 1 · dia 360");
+      assert.deepEqual(await saved(page),archive.record(sim.normalize(clone(chronicleLegacy))));
+      await context.close();
+      report.scenarios.push({width,chronicleLegacy:true,globalOnly:true,unavailable:true,readOnly:true});
+    }
     // Full visible path plus the Etapa 06 acceptance, on both screen widths.
     for(const width of [1366,390]) {
       const {context,page}=await open({width});
