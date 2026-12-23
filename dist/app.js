@@ -431,9 +431,15 @@ function renderComparison(){
  }
  $("comparison").innerHTML=ids.map(id=>{
   const town=world.towns.find(t=>t.id===id),row=A.get(world,id,year);
+  const declared=row&&!row.verified
+   ?ledgerFields.filter(([key])=>(key==="start"||key==="end")&&Number.isFinite(row[key])).map(([,label])=>label)
+   :[];
+  const coverage=annualCoverage(town,row,year)+(declared.length
+   ?". "+declared.join(" e ")+(declared.length===2?" são valores declarados.":" é um valor declarado.")
+   :"");
   return '<article><h3>'+esc(town.name)+'</h3><dl>'+ledgerFields.map(([key,label])=>
    '<div><dt>'+label+'</dt><dd>'+annualValue(row?.[key])+'</dd></div>'
-  ).join("")+'<div class="comparison-coverage"><dt>Cobertura</dt><dd>'+esc(annualCoverage(town,row,year))+'</dd></div></dl></article>';
+  ).join("")+'<div class="comparison-coverage"><dt>Cobertura</dt><dd>'+esc(coverage)+'</dd></div></dl></article>';
  }).join("");
 }
 function showLedger(show){
