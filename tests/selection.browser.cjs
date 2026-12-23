@@ -87,7 +87,7 @@ async function main() {
     }
     async function selected(page,town) {
       assert.equal(await page.locator('#focusName').textContent(),town.name);
-      assert.equal(await page.locator('#inspectBody .detail-title strong').textContent(),town.name);
+      assert.match(await page.locator('#findings .town-state').textContent(),/habitantes/);
       assert.equal(await page.locator('#allTowns').isVisible(),true);
     }
     async function labelsAvoidControls(page) {
@@ -147,14 +147,13 @@ async function main() {
       await selected(page,town);await labelsAvoidControls(page);
       await page.locator('#zoomReset').click();await page.locator('#map').focus();await page.keyboard.press('Escape');
       assert.equal(await page.locator('#focusName').textContent(),'Povoados');
-      const inspectorRow=page.locator('#inspectBody [data-town="'+town.id+'"]');
-      await inspectorRow.focus();await page.keyboard.press('Enter');await selected(page,town);
-      const firstPerson=page.locator('#inspectBody [data-person]').first();
+      await row.focus();await page.keyboard.press('Enter');await selected(page,town);
+      const firstPerson=page.locator('#findings [data-person]').first();
       await firstPerson.focus();await page.keyboard.press('Enter');
       assert.equal(await page.locator('#inspectTitle').textContent(),'Habitante');
       assert.equal(await page.locator('#backBtn').textContent(),'Povoado');
       await page.locator('#backBtn').click();await selected(page,town);
-      await page.locator('#backBtn').click();assert.equal(await page.locator('#focusName').textContent(),'Povoados');
+      await page.locator('#allTowns').click();assert.equal(await page.locator('#focusName').textContent(),'Povoados');
       // The overview row keeps focus through a day of simulation as well.
       await row.focus();await page.locator('#stepBtn').evaluate(el=>el.click());
       assert.equal(await row.evaluate(el=>el===document.activeElement),true);
@@ -172,12 +171,12 @@ async function main() {
     for(const p of dying.people){p.health=.01;p.hunger=100;}
     const {context:deadContext,page:deadPage}=await open(archive.record(dying),390);
     await deadPage.locator('#findings [data-town="'+deadTown.id+'"]').click();
-    await deadPage.locator('#inspectBody [data-person]').first().click();
+    await deadPage.locator('#findings [data-person]').first().click();
     await deadPage.locator('#yearBtn').click();await deadPage.waitForFunction(()=>!document.getElementById('yearBtn').disabled);
     await selected(deadPage,deadTown);
     assert.match(await deadPage.locator('#findings').textContent(),/Povoado desabitado.*Sem habitantes desde Ano 1 · dia 2/s);
     assert.match(await deadPage.locator('#findings').textContent(),/Ano 1 · concluído · parcial/);
-    assert.match(await deadPage.locator('#inspectBody').textContent(),/O povoado está vazio/);
+    assert.match(await deadPage.locator('#findings').textContent(),/O povoado está vazio/);
     await deadPage.locator('#findings [data-locate]').click();
     assert.match((await label(deadPage,deadTown.name)).text,/desabitado/);await labelsAvoidControls(deadPage);
     await deadPage.locator('#allTowns').click();
@@ -193,9 +192,9 @@ async function main() {
     const origin=migration.towns.find(t=>t.id===migrant.town);
     const {context:moveContext,page:movePage}=await open(migration);
     await movePage.locator('#findings [data-town="'+origin.id+'"]').click();
-    await movePage.locator('#inspectBody [data-person="'+migrant.id+'"]').click();
+    await movePage.locator('#findings [data-person="'+migrant.id+'"]').click();
     await movePage.locator('#stepBtn').click();await selected(movePage,origin);
-    assert.equal(await movePage.locator('#inspectTitle').textContent(),'Povoado');
+    assert(await movePage.locator('#personDetail').isHidden());
     await movePage.locator('#allTowns').click();const colony=next.towns.at(-1);
     await movePage.locator('#findings [data-town="'+colony.id+'"]').click();await selected(movePage,colony);
     assert.match(await movePage.locator('#findings').textContent(),/Origem:/);

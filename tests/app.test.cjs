@@ -35,6 +35,9 @@ function openApp(saved, getStorage = () => saved) {
       this["on" + type]?.(event); for (const handler of this.listeners.get(type) || []) handler(event); }
     get firstChild() { return this.children[0] || null; }
     get nextSibling() { return this.parentNode?.children[this.parentNode.children.indexOf(this)+1] || null; }
+    get options() {
+      return Array.from(this.innerHTML.matchAll(/<option value="([^"]*)">/g),match=>({value:match[1],disabled:false}));
+    }
     add(option) { this.append(option); }
     append(child) { this.insertBefore(child,null); }
     insertBefore(child,next) {
@@ -325,27 +328,23 @@ function mapClick(app,x,y) {
   map.dispatch("pointerdown",{clientX:x,clientY:y,pointerId:1});
   map.dispatch("pointerup",{clientX:x,clientY:y,pointerId:1});
 }
-test("marcador, rótulo e listas compartilham contexto e Todos limpa a seleção", () => {
+test("marcador, rótulo e lista compartilham contexto e Todos limpa a seleção", () => {
   const app=openApp(memoryStorage());app.click("playBtn");app.frame();
   const town=app.world().towns[0],p=app.probe.mapPoint(town);
   mapClick(app,p.x,p.y);
   assert.equal(app.text("focusName"),town.name);
-  const inquiry=app.elements.get("findings").innerHTML,inspector=app.elements.get("inspectBody").innerHTML;
+  const inquiry=app.elements.get("findings").innerHTML;
   const label=app.probe.mapLabels.find(b=>b.town.id===town.id);
   assert(label,"selected label is drawn");
   app.click("allTowns");assert.equal(app.text("focusName"),"Povoados");
   mapClick(app,label.x+label.w/2,label.y+label.h/2);
   assert.equal(app.elements.get("findings").innerHTML,inquiry);
-  assert.equal(app.elements.get("inspectBody").innerHTML,inspector);
   app.click("allTowns");
   app.elements.get("findings").dispatch("click",delegated({town:String(town.id)}));
   assert.equal(app.elements.get("findings").innerHTML,inquiry);
   assert.equal(app.document.activeElement,app.elements.get("focusName"));
   const centered=app.probe.mapPoint(town);
   assert.equal(centered.x,400);assert.equal(centered.y,250);
-  app.click("backBtn");assert.equal(app.probe.state().selectedTown,null);
-  app.elements.get("inspectBody").dispatch("click",delegated({town:String(town.id)}));
-  assert.equal(app.elements.get("inspectBody").innerHTML,inspector);
   const before=app.world();
   assert.equal(app.probe.selectTown(9999),false);assert.equal(app.probe.state().selectedTown,town.id);
   app.click("allTowns");app.exit("pagehide");assert.deepEqual(app.world(),before,"navigation is read only");
@@ -383,7 +382,7 @@ test("povoado extinto permanece selecionado, localizável e consultável depois 
   assert.match(app.elements.get("findings").innerHTML,/Povoado desabitado/);
   assert.match(app.elements.get("findings").innerHTML,/Sem habitantes desde Ano 1 · dia 2/);
   assert.match(app.elements.get("findings").innerHTML,/Ano 1 · concluído · parcial/);
-  assert.match(app.elements.get("inspectBody").innerHTML,/O povoado está vazio/);
+  assert.match(app.elements.get("findings").innerHTML,/O povoado está vazio/);
   assert(app.probe.mapLabels.some(b=>b.town.id===town.id));
   const p=app.probe.mapPoint(town);assert.equal(app.probe.targetTown(p.x,p.y).id,town.id);
   app.click("allTowns");assert.match(app.elements.get("findings").innerHTML,/desabitado/);
@@ -397,14 +396,14 @@ test("ficha individual retorna ao povoado se o habitante morrer ou mudar de comu
     if(!migrated){person.health=.01;person.hunger=100;}
     const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("playBtn");
     app.probe.selectTown(town.id);
-    app.elements.get("inspectBody").dispatch("click",delegated({person:String(person.id)}));
-    assert.equal(app.text("inspectTitle"),"Habitante");
+    app.elements.get("findings").dispatch("click",delegated({person:String(person.id)}));
+    assert.equal(app.elements.get("personDetail").hidden,false);
     if(migrated)app.probe.mutate(w=>{
       const p=w.people.find(p=>p.id===person.id),target=w.towns[1];
       w.towns[0].pop--;target.pop++;p.town=target.id;
     });
     app.click("stepBtn");
-    assert.equal(app.text("inspectTitle"),"Povoado");
+    assert.equal(app.elements.get("personDetail").hidden,true);
     assert.equal(app.probe.state().selectedPerson,null);
     assert.equal(app.probe.state().selectedTown,town.id);
     assert.equal(app.text("focusName"),town.name);
@@ -491,7 +490,7 @@ test("arquivo distingue legado, lacunas, causas desconhecidas e ausência de obs
 test("arquivo mantém última linha desabitada e trata períodos vazios sem inventar zero", () => {
   const initial=sim.create();for(const p of initial.people){p.health=.01;p.hunger=100;}
   const app=openApp(memoryStorage(JSON.stringify(initial)));app.click("yearBtn");app.click("openArchive");
-  assert.equal(app.elements.get("period").value,"","year 2 has no records");
+  assert.equal(app.elements.get("period").value,"2","year 2 remains selectable without records");
   assert.match(app.text("archiveSummary"),/Não há registros para o ano 2\. Anos com dados: 1\./);
   app.elements.get("period").value="1";app.elements.get("period").dispatch("change");
   assert.match(app.text("archiveSummary"),/concluído/);
@@ -500,8 +499,8 @@ test("arquivo mantém última linha desabitada e trata períodos vazios sem inve
   app.elements.get("ledger").dispatch("click",delegated({town:"1"}));app.flush();
   assert.match(app.elements.get("findings").innerHTML,/Povoado desabitado/);
   app.probe.mutate(w=>{for(const s of w.towns)s.years=[];});app.click("openArchive");
-  assert.equal(app.elements.get("period").disabled,true);
-  assert.equal(app.document.activeElement,app.elements.get("closeArchive"));
+  assert.equal(app.elements.get("period").disabled,false);
+  assert.equal(app.document.activeElement,app.elements.get("period"));
   assert.match(app.elements.get("ledger").innerHTML,/Ainda não há registros anuais/);
   assert.equal(ledgerRows(app).length,0);
   app.click("closeArchive");app.click("yearBtn",false);app.click("openArchive",false);

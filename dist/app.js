@@ -375,7 +375,8 @@ function updateInquiry(force=false){
  const year=analysisYear(),key=world.day+":"+selectedTown+":"+year;if(key===lastInquiry&&!force)return;lastInquiry=key;
  const yearChanged=year!==shownYear;shownYear=year;
  const s=world.towns.find(t=>t.id===selectedTown),host=$("findings");
- $("focusName").textContent=s?s.name:"Povoados";$("allTowns").hidden=!s;
+ $("focusName").textContent=s?s.name:"Povoados";$("allTowns").hidden=!s||selectedPerson!==null;
+ $("mapToTown").hidden=$("chronicleToTown").hidden=!s;
  let content;
  if(!s){
   const active=world.towns.filter(t=>t.pop).length;
@@ -387,30 +388,75 @@ function updateInquiry(force=false){
   content='<p class="town-state">'+(s.pop?"Povoado ativo":"Povoado desabitado")+' · '+fmt(s.pop)+' habitantes</p><p class="muted">Povoado nº '+fmt(s.id)+' · Fundação: '+dateLabel(s.founded)+'.</p>';
   content+=origin?'<p class="muted">Origem: <button class="text-btn" data-town="'+origin.id+'" data-focus="origin">'+esc(origin.name)+'</button>.</p>':'<p class="muted">Comunidade fundadora deste mundo.</p>';
   if(!s.pop)content+='<p class="muted">'+(emptyDay?'Sem habitantes desde '+dateLabel(emptyDay)+'.':'A data em que ficou vazio é desconhecida.')+'</p>';
+  const info=T.townInfo(world,s), unavailable="Indisponível";
+  const live=info.people.length>0;
+  content+='<div class="detail-grid">'+stat("Moradias",fmt(s.houses))+stat("Alimentos em estoque",fmt(s.food))
+   +stat("Madeira",fmt(s.wood))+stat("Idade média",live?info.meanAge+" anos":unavailable)
+   +stat("Saúde",live?info.health+"%":unavailable)+'</div>'
+   +trait("Curiosidade",live?info.curiosity:null)+trait("Solidariedade",live?info.solidarity:null);
   content+='<button class="btn subtle locate-town" data-locate="'+s.id+'" data-focus="locate">Localizar no mapa</button><h3>Evidências do arquivo</h3>';
-  content+=rows.length?rows.map((row,i)=>'<details class="archive-evidence" data-year="'+row.year+'"'+(row.year===openYear?' open':'')+'><summary data-focus="year-'+row.year+'">Ano '+fmt(row.year)+' · '+row.status+(row.partial?' · parcial':'')+(!row.verified?' · cobertura desconhecida':'')+'</summary><p>'+esc(A.describe(s,row))+'</p></details>').join(""):'<p class="muted">Histórico indisponível: não há observações registradas para este povoado.</p>';
+  content+=rows.length?rows.map(row=>'<details class="archive-evidence" data-year="'+row.year+'"'+(row.year===openYear?' open':'')+'><summary data-focus="year-'+row.year+'">Ano '+fmt(row.year)+' · '+row.status+(row.partial?' · parcial':'')+(!row.verified?' · cobertura desconhecida':'')+'</summary><p>'+esc(A.describe(s,row))+'</p></details>').join(""):'<p class="muted">Histórico indisponível: não há observações registradas para este povoado.</p>';
   content+='<p class="muted">Anos ausentes estão indisponíveis. Dias críticos indicam menos de duas unidades de alimento por morador ao fim do dia; não são uma contagem de mortes.</p>';
   content+='<h3>Crônica do povoado</h3><button class="btn subtle" data-chronicle="'+s.id+'" data-focus="chronicle">Abrir crônica do povoado</button>';
+  content+='<h3>Habitantes</h3><div class="inhabitants">'+info.people.map(p=>
+   '<button class="person-row" data-person="'+p.id+'" data-focus="person-'+p.id+'"><span class="person-icon">◉</span><span>'+esc(p.name)+'</span><small>'+Math.floor(p.age/360)+'a · '+esc(p.task)+'</small></button>'
+  ).join("")+(live?"":'<p class="muted">O povoado está vazio.</p>')+'</div>';
  }
  replacePanel(host,content,force);
  if(s&&yearChanged){const el=host.querySelector('details[data-year="'+year+'"]');if(el)el.open=true;}
 }
 // Archive readers return copies; rendering never collects or changes a day.
+const ledgerFields=[
+ ["start","Início"],["born","Nascimentos"],["hunger","Mortes por fome"],
+ ["age","Mortes por idade"],["out","Saídas"],["end","Fim"],["low","Dias críticos"]
+];
+const annualValue=n=>Number.isFinite(n)?fmt(n):'<span aria-label="Indisponível">—</span>';
+function annualCoverage(town,row,year){
+ if(!row)return town.founded>year*360?"Ainda não fundado neste ano":"Sem observações neste ano";
+ if(!row.verified)return "Cobertura desconhecida · não verificado";
+ return fmt(row.coverage.days)+" dias observados · "+(row.coverage.complete?"ano completo":row.partial?"parcial":row.status)
+  +" · "+row.coverage.ranges.map(range=>dateLabel(range.first)+(range.first===range.last?"":" a "+dateLabel(range.last))).join("; ");
+}
+const archiveYear=()=>Number($("period").value)||analysisYear();
+const comparisonSelects=[$("compareFirst"),$("compareSecond")];
+function renderComparison(){
+ const available=world.towns.length>=2;
+ $("comparisonControls").hidden=!available;
+ $("comparisonUnavailable").textContent=available?"":"São necessários pelo menos dois povoados para comparar.";
+ $("comparisonUnavailable").hidden=available;
+ if(!available){$("comparison").innerHTML="";return;}
+ const year=archiveYear(),ids=comparisonSelects.map(select=>Number(select.value));
+ for(const [index,select] of comparisonSelects.entries()){
+  for(const option of select.options)option.disabled=Number(option.value)===ids[1-index];
+ }
+ $("comparison").innerHTML=ids.map(id=>{
+  const town=world.towns.find(t=>t.id===id),row=A.get(world,id,year);
+  return '<article><h3>'+esc(town.name)+'</h3><dl>'+ledgerFields.map(([key,label])=>
+   '<div><dt>'+label+'</dt><dd>'+annualValue(row?.[key])+'</dd></div>'
+  ).join("")+'<div class="comparison-coverage"><dt>Cobertura</dt><dd>'+esc(annualCoverage(town,row,year))+'</dd></div></dl></article>';
+ }).join("");
+}
+function showLedger(show){
+ $("comparisonView").hidden=show;
+ $("ledgerView").hidden=!show;
+ const button=$("toggleLedger");
+ button.setAttribute("aria-expanded",String(show));
+ button.textContent=show?"Voltar à comparação":"Abrir tabela completa";
+}
 function renderArchive(){
- const year=Number($("period").value),rows=A.byYear(world,year),byTown=new Map(rows.map(r=>[r.townId,r]));
+ const year=archiveYear(),rows=A.byYear(world,year),byTown=new Map(rows.map(r=>[r.townId,r]));
  const currentYear=Math.floor((world.day-1)/360)+1;
  const known=A.years(world);
- $("archiveSummary").textContent=!year&&known.length?"Não há registros para o ano "+fmt(analysisYear())+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
+ $("archiveSummary").textContent=!rows.length&&known.length?"Não há registros para o ano "+fmt(year)+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
+ renderComparison();
  if(!rows.length){
   $("ledger").innerHTML='<tr><td colspan="9" class="archive-empty">Ainda não há registros anuais disponíveis para comparar.</td></tr>';
   $("notes").innerHTML='<p>Anos sem observações estão indisponíveis. A coleta ocorre ao criar ou retomar um mundo e após cada dia simulado.</p>';
   return;
  }
- const value=n=>Number.isFinite(n)?fmt(n):'<span aria-label="Indisponível">—</span>';
  $("ledger").innerHTML=world.towns.map(s=>{
-  const r=byTown.get(s.id),unavailable=s.founded>(year*360)?"Ainda não fundado neste ano":"Sem observações neste ano";
-  const coverage=!r?unavailable:!r.verified?"Cobertura desconhecida · não verificado":fmt(r.coverage.days)+" dias observados · "+(r.coverage.complete?"ano completo":r.partial?"parcial":r.status)+" · "+r.coverage.ranges.map(range=>dateLabel(range.first)+(range.first===range.last?"":" a "+dateLabel(range.last))).join("; ");
-  return '<tr'+(s.id===selectedTown?' class="selected"':'')+'><th scope="row"><button class="archive-town" data-town="'+s.id+'">'+esc(s.name)+'</button><small>'+(s.pop?"Atualmente ativo":"Atualmente desabitado")+'</small></th>'+["start","born","hunger","age","out","end","low"].map(key=>'<td>'+value(r?.[key])+'</td>').join("")+'<td class="coverage">'+esc(coverage)+'</td></tr>';
+  const r=byTown.get(s.id),coverage=annualCoverage(s,r,year);
+  return '<tr'+(s.id===selectedTown?' class="selected"':'')+'><th scope="row"><button class="archive-town" data-town="'+s.id+'">'+esc(s.name)+'</button><small>'+(s.pop?"Atualmente ativo":"Atualmente desabitado")+'</small></th>'+ledgerFields.map(([key])=>'<td>'+annualValue(r?.[key])+'</td>').join("")+'<td class="coverage">'+esc(coverage)+'</td></tr>';
  }).join("");
  $("notes").innerHTML='<p>Zero indica uma ocorrência observada com valor zero. O traço (—) indica dado indisponível. Início e fim são as populações nos limites observados; contagens cobrem somente os trechos registrados. Dias fora da cobertura não representam zero. Anos ausentes estão indisponíveis.</p>'+rows.map(r=>{
   const s=world.towns.find(t=>t.id===r.townId);
@@ -421,25 +467,52 @@ function renderArchive(){
 let archiveRunning=false,archiveTown=null;
 function openArchive(){
  if(yearAdvance||D.querySelector("dialog[open]"))return;
- archiveRunning=running;archiveTown=null;setRunning(false);update();
- const years=A.years(world).reverse(),list=$("period"),wanted=analysisYear();
- list.innerHTML=years.length?years.map(year=>'<option value="'+year+'">Ano '+fmt(year)+(year===Math.floor((world.day-1)/360)+1?' · em andamento':' · concluído')+'</option>').join(""):'<option value="">Sem períodos disponíveis</option>';
-  const missing=years.length&&!years.includes(wanted);
- if(missing)list.innerHTML='<option value="">Ano '+fmt(wanted)+' · sem dados (escolha outro)</option>'+list.innerHTML;
- list.disabled=!years.length;list.value=years.includes(wanted)?String(wanted):"";
+ archiveRunning=running;archiveTown=null;
+ if(running)setRunning(false);
+ update();
+ const list=$("period"),wanted=analysisYear(),currentYear=yearOfDay(world.day);
+ const recorded=new Set(A.years(world));
+ const years=world.towns.length?Array.from({length:currentYear},(_,i)=>currentYear-i):[];
+ list.innerHTML=years.length?years.map(year=>{
+  const status=recorded.has(year)?(year===currentYear?"em andamento":"concluído"):"sem dados";
+  return '<option value="'+year+'">Ano '+fmt(year)+' · '+status+'</option>';
+ }).join(""):'<option value="">Sem períodos disponíveis</option>';
+ list.disabled=!years.length;list.value=years.length?String(wanted):"";
+ const first=world.towns.find(t=>t.id===selectedTown)||world.towns[0];
+ const others=world.towns.filter(t=>t!==first);
+ const second=others.find(t=>A.get(world,t.id,wanted))||others[0];
+ const options=world.towns.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join("");
+ for(const [index,select] of comparisonSelects.entries()){
+  select.innerHTML=options;
+  select.value=String((index===0?first:second)?.id??"");
+ }
+ showLedger(false);
  renderArchive();$("archive").showModal();
  (years.length?list:$("closeArchive")).focus();
 }
 function stat(label,v){return '<div class="detail-stat"><span>'+esc(label)+'</span><strong>'+esc(v)+'</strong></div>';}
-function trait(label,v){return '<div class="trait"><span>'+label+'</span><b>'+v+'%</b><div class="trait-track"><i style="width:'+v+'%"></i></div></div>';}
-function updateInspector(force=false){
- const s=world.towns.find(x=>x.id===selectedTown),a=world.people.find(x=>x.id===selectedPerson);
- $("backBtn").textContent=a?"Povoado":"Todos";
- const key=world.day+":"+selectedTown+":"+selectedPerson;if(key===lastInspector&&!force)return;lastInspector=key;const host=$("inspectBody");let content;
- if(a){$("inspectTitle").textContent="Habitante";$("backBtn").hidden=false;content='<div class="detail-title"><span style="color:'+(s?.color||"#dcce9f")+'">◉</span><strong>'+esc(a.name)+'</strong></div><p class="muted">'+esc(s?.name||"Sem comunidade")+' · '+esc(a.task)+'</p><div class="detail-grid">'+stat("Idade",Math.floor(a.age/360)+" anos")+stat("Saúde",Math.round(a.health)+"%")+stat("Fome",Math.round(a.hunger)+"%")+stat("Descendentes",a.children)+'</div>'+trait("Curiosidade",Math.round(a.curiosity*100))+trait("Solidariedade",Math.round(a.solidarity*100))+trait("Habilidade",Math.round(a.skill*100));}
- else if(s){selectedPerson=null;const i=T.townInfo(world,s);$("inspectTitle").textContent="Povoado";$("backBtn").hidden=false;content='<div class="detail-title"><span class="town-dot" style="background:'+s.color+'"></span><strong>'+esc(s.name)+'</strong></div><div class="detail-grid">'+stat("Habitantes",s.pop)+stat("Moradias",s.houses)+stat("Alimentos",fmt(s.food))+stat("Madeira",fmt(s.wood))+stat("Idade média",i.meanAge+" anos")+stat("Saúde",i.health+"%")+'</div>'+trait("Curiosidade",i.curiosity)+trait("Solidariedade",i.solidarity)+'<div class="inhabitants"><span class="eyebrow">HABITANTES · '+i.people.length+'</span>'+i.people.map(p=>'<button class="person-row" data-person="'+p.id+'" data-focus="person-'+p.id+'"><span class="person-icon">◉</span><span>'+esc(p.name)+'</span><small>'+Math.floor(p.age/360)+'a · '+esc(p.task)+'</small></button>').join("")+(i.people.length?"":'<p class="muted">O povoado está vazio.</p>')+'</div>';}
- else{$("inspectTitle").textContent="Assentamentos";$("backBtn").hidden=true;content=townList()+(world.towns.some(s=>s.pop)?"":'<p class="muted">Nenhuma comunidade ativa. Os povoados registrados continuam consultáveis.</p>');}
- replacePanel(host,content,force);
+function trait(label,v){
+ if(v===null)return '<div class="trait"><span>'+label+'</span><b>Indisponível</b></div>';
+ return '<div class="trait"><span>'+label+'</span><b>'+v+'%</b><div class="trait-track"><i style="width:'+v+'%"></i></div></div>';
+}
+function updateInspector(){
+ const a=world.people.find(x=>x.id===selectedPerson);
+ const returnFocus=!a&&$("personDetail").contains(D.activeElement);
+ $("personDetail").hidden=!a;
+ $("findings").hidden=!!a;
+ $("focusName").hidden=!!a;
+ $("allTowns").hidden=!!a||selectedTown===null;
+ const key=world.day+":"+selectedPerson;
+ if(key===lastInspector)return;
+ lastInspector=key;
+ if(!a){$("inspectBody").innerHTML="";if(returnFocus)$("focusName").focus();return;}
+ const s=world.towns.find(x=>x.id===selectedTown);
+ replacePanel($("inspectBody"),'<div class="detail-title"><strong>'+esc(a.name)+'</strong></div>'
+  +'<p class="muted">'+esc(s?.name||"Sem comunidade")+' · '+esc(a.task)+'</p><div class="detail-grid">'
+  +stat("Idade",Math.floor(a.age/360)+" anos")+stat("Saúde",Math.round(a.health)+"%")
+  +stat("Fome",Math.round(a.hunger)+"%")+stat("Descendentes",a.children)+'</div>'
+  +trait("Curiosidade",Math.round(a.curiosity*100))+trait("Solidariedade",Math.round(a.solidarity*100))
+  +trait("Habilidade",Math.round(a.skill*100)));
 }
 function interval(){
  if(period.to!==null)return {from:period.from,to:period.to};
@@ -634,13 +707,17 @@ function reconcileSelection(){
 function selectTown(id,{center=false,focus=false}={}){
  const town=world.towns.find(t=>t.id===id);
  if(id!==null&&!town)return false;
+ const previousTown=selectedTown;
  selectedTown=id;selectedPerson=null;
- if(period.eventDay!=null)period={...period,eventDay:null};
- if(center&&town){pan.x=(W/2-town.x-.5)*view.scale;pan.y=(H/2-town.y-.5)*view.scale;updateView();}
- updateInspector(true);updateInquiry(true);chart();draw(performance.now());
+ if(id!==previousTown&&period.eventDay!=null)period={...period,eventDay:null};
+ if(center&&town)centerTown(town);
+ updateInspector();updateInquiry(true);chart();draw(performance.now());
  $("selectionStatus").textContent=town?town.name+" selecionado. "+(town.pop?fmt(town.pop)+" habitantes.":"Povoado desabitado."):"Visão geral de todos os povoados.";
  if(focus)$("focusName").focus({preventScroll:true});
  return true;
+}
+function centerTown(town){
+ pan.x=(W/2-town.x-.5)*view.scale;pan.y=(H/2-town.y-.5)*view.scale;updateView();
 }
 function setZoom(v,x=view.w/2,y=view.h/2){const old=screenToMap(x,y);zoom=T.clamp(v,1,4);updateView();const p=mapPoint(old);pan.x+=x-p.x;pan.y+=y-p.y;const limX=Math.max(0,(W*view.scale-view.w)/2+view.w*.16),limY=Math.max(0,(H*view.scale-view.h)/2+view.h*.16);if(zoom===1){pan.x=0;pan.y=0;}else{pan.x=T.clamp(pan.x,-limX,limX);pan.y=T.clamp(pan.y,-limY,limY);}updateView();draw(performance.now());}
 function targetTown(x,y){
@@ -675,17 +752,26 @@ layerButtons.forEach(button=>button.onclick=()=>{
  }
  draw(performance.now());
 });
-$("inspectBody").onclick=e=>{let b=e.target.closest("[data-town],[data-person]");if(!b)return;if(b.dataset.town){selectTown(+b.dataset.town,{center:true,focus:true});}else if(b.dataset.person&&world.people.some(p=>p.id===+b.dataset.person&&p.town===selectedTown)){selectedPerson=+b.dataset.person;updateInspector(true);$("inspectTitle").focus({preventScroll:true});}};
 $("findings").onclick=e=>{
- const b=e.target.closest("[data-town],[data-locate],[data-chronicle]");if(!b)return;
+ const b=e.target.closest("[data-town],[data-locate],[data-chronicle],[data-person]");if(!b)return;
  if(b.dataset.town)selectTown(+b.dataset.town,{center:true,focus:true});
+ else if(b.dataset.person){
+  selectedPerson=Number(b.dataset.person);
+  updateInspector();
+  $("inspectTitle").focus();
+ }
  else if(b.dataset.chronicle){
   clearEventFilters();
   eventTown.value=b.dataset.chronicle;
   renderEvents(true);
   eventTown.focus();
  }
- else if(selectTown(+b.dataset.locate,{center:true})) {canvas.scrollIntoView({block:"center"});canvas.focus({preventScroll:true});}
+ else{
+  centerTown(world.towns.find(t=>t.id===selectedTown));
+  draw(performance.now());
+  canvas.scrollIntoView({block:"center"});
+  canvas.focus({preventScroll:true});
+ }
 };
 for(const select of eventFilters)select.onchange=()=>{
  if(eventFrom.value&&eventTo.value&&Number(eventFrom.value)>Number(eventTo.value)){
@@ -695,10 +781,21 @@ for(const select of eventFilters)select.onchange=()=>{
  renderEvents(true);
 };
 $("clearEvents").onclick=clearEventFilters;
+$("mapToTown").onclick=$("chronicleToTown").onclick=()=>
+ $(selectedPerson===null?"focusName":"inspectTitle").focus();
 $("allTowns").onclick=()=>selectTown(null,{focus:true});
 $("openArchive").onclick=openArchive;
 $("closeArchive").onclick=()=>$("archive").close();
-$("period").onchange=()=>{const year=Number($("period").value);if(!year)return;showYears(year,year);renderArchive();};
+$("period").onchange=()=>{
+ const year=archiveYear();
+ showYears(year,year);renderArchive();
+};
+for(const select of comparisonSelects)select.onchange=renderComparison;
+$("toggleLedger").onclick=()=>{
+ const show=$("ledgerView").hidden;
+ showLedger(show);
+ (show?$("archiveScroll"):$("toggleLedger")).focus();
+};
 $("span").onchange=()=>setPeriod({...present(),span:Number($("span").value)});
 $("fromYear").onchange=()=>{const first=Number($("fromYear").value);showYears(first,Math.max(first,Number($("toYear").value)));};
 $("toYear").onchange=()=>{const last=Number($("toYear").value);showYears(Math.min(last,Number($("fromYear").value)),last);};
@@ -719,11 +816,16 @@ $("ledger").onclick=e=>{
 };
 $("archive").addEventListener("close",()=>{
  const town=archiveTown;archiveTown=null;
- accum=0;lastFrame=lastTick=performance.now();setRunning(archiveRunning);
+ accum=0;lastFrame=lastTick=performance.now();if(archiveRunning)setRunning(true);
  if(town!==null&&selectTown(town,{center:true,focus:true}))$("focusName").scrollIntoView({block:"nearest"});
  else $("openArchive").focus({preventScroll:true});
 });
-$("backBtn").onclick=()=>{if(selectedPerson!=null){selectedPerson=null;updateInspector(true);$("inspectTitle").focus({preventScroll:true});}else selectTown(null,{focus:true});};
+$("backBtn").onclick=()=>{
+ const person=selectedPerson;
+ selectedPerson=null;
+ updateInspector();
+ ($("findings").querySelector('[data-person="'+person+'"]')||$("focusName")).focus();
+};
 canvas.addEventListener("keydown",e=>{
  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){
   e.preventDefault();if(zoom===1)return;

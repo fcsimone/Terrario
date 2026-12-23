@@ -39,7 +39,7 @@
      <div id="hoverTip" class="map-tooltip" hidden></div>
     </div>
     <div class="map-footer"><div class="legend" id="legend" aria-live="polite"><span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span></div><span id="coords" class="coords">76 × 49 células</span></div>
-    <p class="map-help" id="mapHelp">Selecione um marcador, um nome no mapa ou um povoado nas listas. No mapa ampliado, arraste ou use as setas. Escape limpa a seleção.</p>
+    <p class="map-help" id="mapHelp">Selecione um marcador, um nome no mapa ou um povoado na lista. No mapa ampliado, arraste ou use as setas. Escape limpa a seleção. <button class="text-btn" id="mapToTown" hidden>Voltar à ficha do povoado</button></p>
     <p id="selectionStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="transport">
        <div class="transport-main"><button id="playBtn" class="play-btn" title="Pausar ou continuar" aria-label="Pausar">Ⅱ</button><div><strong id="runText">Em evolução</strong><small id="runDetail">O mundo segue seu curso.</small></div></div>
@@ -52,6 +52,10 @@
    <section class="panel inquiry">
     <div class="panel-head"><div><span class="eyebrow green">INVESTIGAÇÃO</span><h2 id="focusName" tabindex="-1">Povoados</h2></div><button id="allTowns" class="text-btn" hidden>Todos</button></div>
     <div id="findings"></div>
+    <div id="personDetail" hidden>
+      <div class="panel-head"><h3 id="inspectTitle" tabindex="-1">Habitante</h3><button id="backBtn" class="text-btn">Povoado</button></div>
+      <div id="inspectBody"></div>
+    </div>
     <button id="openArchive" class="btn subtle">Comparar povoados ↗</button>
    </section>
    <section class="panel chronicle">
@@ -64,11 +68,7 @@
         <button class="btn subtle" id="clearEvents" type="button">Limpar filtros</button>
       </div>
       <div class="event-list" id="eventList" role="region" aria-label="Eventos da crônica" tabindex="0"></div>
-      <div class="chronicle-footer"><p id="eventBounds"></p><p>O motor registra acontecimentos seletivamente.</p></div>
-   </section>
-   <section class="panel inspector">
-      <div class="panel-head"><div><span class="eyebrow">EXPLORAR</span><h2 id="inspectTitle" tabindex="-1">Assentamentos</h2></div><button id="backBtn" class="text-btn" hidden>Todos</button></div>
-      <div id="inspectBody"></div>
+      <div class="chronicle-footer"><p id="eventBounds"></p><p>O motor registra acontecimentos seletivamente.</p><button class="text-btn" id="chronicleToTown" hidden>Voltar à ficha do povoado</button></div>
    </section>
  </aside>
  </section>
@@ -90,12 +90,23 @@
 <dialog id="archive" aria-labelledby="archiveTitle" aria-describedby="archiveIntro">
  <div class="modal-top"><span class="eyebrow green">ARQUIVO DO MUNDO</span><button class="icon-button" id="closeArchive" aria-label="Fechar balanço dos povoados">×</button></div>
  <h2 id="archiveTitle">Balanço dos povoados</h2>
- <p id="archiveIntro">Escolha um povoado para localizá-lo no mapa e consultar sua crônica. O relógio fica pausado durante a consulta e volta ao estado anterior ao fechar.</p>
+ <p id="archiveIntro">Compare dois povoados no mesmo ano ou abra a tabela completa. O relógio fica pausado durante a consulta e volta ao estado anterior ao fechar.</p>
  <label for="period">Período</label> <select id="period"></select>
  <p id="archiveSummary" role="status" aria-live="polite" aria-atomic="true"></p>
+ <div id="comparisonView">
+   <p id="comparisonUnavailable"></p>
+   <div id="comparisonControls" class="comparison-controls">
+     <label>Primeiro povoado <select id="compareFirst"></select></label>
+     <label>Segundo povoado <select id="compareSecond"></select></label>
+   </div>
+   <div id="comparison" class="comparison"></div>
+ </div>
+ <button id="toggleLedger" class="btn subtle" aria-controls="ledgerView" aria-expanded="false">Abrir tabela completa</button>
+ <div id="ledgerView" hidden>
  <div class="scroll" id="archiveScroll" role="region" tabindex="0" aria-label="Tabela de balanço com rolagem horizontal" aria-describedby="archiveHelp"><table><caption class="sr-only">Balanço anual por povoado e cobertura das observações</caption><thead><tr><th scope="col">Povoado</th><th scope="col">Início</th><th scope="col">Nascimentos</th><th scope="col">Mortes por fome</th><th scope="col">Mortes por idade</th><th scope="col">Saídas</th><th scope="col">Fim</th><th scope="col">Dias críticos</th><th scope="col">Cobertura</th></tr></thead><tbody id="ledger"></tbody></table></div>
  <p id="archiveHelp">Em telas estreitas, role a tabela para os lados ou use as setas com o foco nela. Saídas contam os fundadores de novos povoados. Dias críticos são dias observados com moradores vivos e menos de duas unidades de alimento por pessoa ao final do dia; indicam risco de escassez.</p>
  <div id="notes"></div>
+ </div>
 </dialog>
 <dialog id="newDialog">
  <form id="newForm" method="dialog"><div class="modal-top"><span class="eyebrow green">NOVA SIMULAÇÃO</span><button class="icon-button" value="cancel" id="closeNew" aria-label="Fechar">×</button></div><h2>Crie outro universo.</h2><p>Uma semente gera um mundo próprio. O progresso do mundo atual será substituído.</p><label for="seed">Semente do mundo</label><div class="seed-row"><input id="seed" name="seed" maxlength="36" required value="Eden-02"><button type="button" class="btn subtle" id="randomSeed">Aleatória</button></div><div class="modal-actions"><button type="button" id="cancelNew" class="btn subtle">Cancelar</button><button type="submit" id="createWorld" class="btn primary">Criar mundo</button></div></form>

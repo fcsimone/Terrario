@@ -187,6 +187,138 @@ async function main() {
     }
     // T04: real 20-year retention plus a legacy event before collection.
     const chronicle=advance(archive.record(sim.create("Eden-01")),7199);
+    const regressions=[];
+    async function regression(id,check) {
+      try {await check();report.scenarios.push({scenario:"T05 "+id});}
+      catch(error){regressions.push(new Error(id+": "+error.message,{cause:error}));}
+    }
+    const towns=await open({world:chronicle,width:390});
+    const aurora=chronicle.towns.find(t=>t.name==="Aurora");
+    await regression("R1 lista única",async()=>{
+      for(const t of chronicle.towns)
+        assert.equal(await towns.page.locator('.town-row[data-town="'+t.id+'"]').count(),1,t.name);
+    });
+    await towns.page.locator('#findings .town-row[data-town="'+aurora.id+'"]').tap();
+    await regression("R2 ficha única",async()=>{
+      const panels=towns.page.locator(".inquiry, .inspector")
+        .filter({hasText:/Aurora/}).filter({hasText:/Habitantes/i});
+      assert.equal(await panels.count(),1);
+      assert.match(await panels.textContent(),/Moradias.*Evidências do arquivo.*Habitantes/is);
+      assert(await panels.locator("[data-person]").count()>0);
+    });
+    const emptyTown=await open({world:vale,width:390});
+    await emptyTown.page.locator("#findings .town-row").filter({hasText:"Aurora"}).tap();
+    await regression("R3 vazio",async()=>{
+      const text=(await emptyTown.page.locator(".detail-stat, .trait").allTextContents()).join(" ");
+      for(const label of ["Saúde","Idade média","Curiosidade","Solidariedade"])
+        assert.match(text,new RegExp(label+"Indisponível","i"));
+    });
+    await emptyTown.context.close();
+    await towns.page.locator("#openArchive").tap();
+    await regression("R4 resumo 390 px",async()=>{
+      const sizes=await towns.page.evaluate(()=>{
+        const dialog=document.querySelector("#archive");
+        const summary=document.querySelector("#comparison")||document.querySelector("#archiveScroll");
+        const cards=[...summary.querySelectorAll("article")].map(el=>el.getBoundingClientRect());
+        return {dialog:dialog.scrollWidth<=dialog.clientWidth,width:summary.scrollWidth,
+          available:summary.clientWidth,stacked:cards.length===2&&cards[1].top>=cards[0].bottom};
+      });
+      assert(sizes.dialog&&sizes.width<=sizes.available,JSON.stringify(sizes));
+      assert(sizes.stacked);
+      assert(await towns.page.locator("#archiveScroll").isHidden());
+      await towns.page.locator("#toggleLedger").tap();
+      assert(await towns.page.locator("#archiveScroll").isVisible());
+    });
+    await towns.context.close();
+    if(regressions.length)throw new AggregateError(regressions,"Regressões T05");
+    if(process.env.T05_BASE_ONLY)return;
+    for(const width of [1366,390]){
+      const {context,page}=await open({world:chronicle,width});
+      const activate=locator=>width===390?locator.tap():locator.click();
+      const before=await page.evaluate(key=>localStorage.getItem(key),STORE);
+      await regression("R5 preservação "+width,async()=>{
+        await activate(page.locator('#findings .town-row[data-town="'+aurora.id+'"]'));
+        await page.locator("#toYear").selectOption("5");
+        await page.locator("#fromYear").selectOption("3");
+        await page.locator("#cursor").focus();
+        await page.keyboard.press("Home");
+        const navigationState=async()=>Promise.all(["focusName","historyRange","readout"].map(id=>page.locator("#"+id).textContent()));
+        const state=await navigationState();
+        assert.equal(state[1],"Ano 3 · dia 1 – Ano 5 · dia 360");
+        assert.match(state[2],/^Ano 3 · dia /);
+        const person=page.locator("#findings [data-person]").first();
+        await activate(person);await focus(page,"inspectTitle");
+        await activate(page.locator("#backBtn"));
+        assert(await person.evaluate(el=>document.activeElement===el));
+        assert.deepEqual(await navigationState(),state);
+
+        await activate(page.locator("#findings [data-chronicle]"));await focus(page,"eventTown");
+        assert.deepEqual(await navigationState(),state);
+        await activate(page.locator("#chronicleToTown"));await focus(page,"focusName");
+        await activate(page.locator("#findings [data-locate]"));await focus(page,"map");
+        assert.deepEqual(await navigationState(),state);
+
+        await activate(page.locator("#mapToTown"));await focus(page,"focusName");
+        assert.deepEqual(await navigationState(),state);
+
+        if(width===1366){
+          // Move to the button after the final control in the ficha.
+          await page.locator("#findings [data-person]").last().focus();
+          await page.keyboard.press("Tab");await focus(page,"openArchive");
+          await page.keyboard.press("Enter");
+        }else await activate(page.locator("#openArchive"));
+        await focus(page,"period");
+        assert.equal(await page.locator("#compareFirst").inputValue(),String(aurora.id));
+        const expectedOther=chronicle.towns.find(t=>t.id!==aurora.id&&archive.get(chronicle,t.id,3));
+        assert.equal(await page.locator("#compareSecond").inputValue(),String(expectedOther.id));
+        await page.locator("#compareFirst").selectOption(String(chronicle.towns[2].id));
+        assert.equal(await page.locator('#compareSecond option[value="'+chronicle.towns[2].id+'"]').evaluate(option=>option.disabled),true);
+        await activate(page.locator("#toggleLedger"));await focus(page,"archiveScroll");
+        await activate(page.locator("#toggleLedger"));await focus(page,"toggleLedger");
+        if(width===1366)await page.keyboard.press("Escape");
+        else await activate(page.locator("#closeArchive"));
+        await closed(page);await focus(page,"openArchive");
+        assert.deepEqual(await navigationState(),state);
+
+        await activate(page.locator("#openArchive"));
+        await page.locator("#period").selectOption("4");
+        await page.keyboard.press("Escape");await closed(page);
+        assert.equal(await page.locator("#historyRange").textContent(),"Ano 4 · dia 1 – Ano 4 · dia 360");
+        assert.equal(await page.locator("#focusName").textContent(),aurora.name);
+        assert.equal(await page.evaluate(key=>localStorage.getItem(key),STORE),before);
+      });
+      await context.close();
+    }
+    const comparisonFields=["start","born","hunger","age","out","end","low"];
+    async function checkComparison(page,town,row,coverage){
+      const card=page.locator("#comparison article").filter({has:page.getByRole("heading",{name:town.name,exact:true})});
+      assert.deepEqual((await card.locator("dd").allTextContents()).slice(0,7),
+        comparisonFields.map(key=>Number.isFinite(row?.[key])?row[key].toLocaleString("pt-BR"):"—"));
+      assert.match(await card.locator("dd").last().textContent(),coverage);
+    }
+    await regression("R6 lacunas",async()=>{
+      const current=await open({world:chronicle,width:390});
+      try {
+        const {page}=current,serrania=chronicle.towns.find(t=>t.name==="Serrania");
+        await page.locator('#findings .town-row[data-town="'+aurora.id+'"]').tap();
+        await page.locator("#openArchive").tap();
+        await page.locator("#period").selectOption("1");
+        await page.locator("#compareSecond").selectOption(String(serrania.id));
+        await checkComparison(page,aurora,archive.get(chronicle,aurora.id,1),/360 dias observados · ano completo/);
+        await checkComparison(page,serrania,null,/Ainda não fundado/);
+      }finally{await current.context.close();}
+      const legacy=JSON.parse(await fs.readFile(path.join(__dirname,"fixtures/prototype-v1.json"),"utf8"));
+      const old=await open({world:legacy,width:390});
+      try {
+        const {page}=old,normalized=await saved(page);
+        await page.locator("#openArchive").tap();
+        await checkComparison(page,normalized.towns[0],archive.get(normalized,normalized.towns[0].id,3),/parcial/);
+        await page.locator("#period").selectOption("1");
+        for(const town of normalized.towns.slice(0,2))
+          await checkComparison(page,town,null,/Sem observações/);
+      }finally{await old.context.close();}
+    });
+    if(regressions.length)throw new AggregateError(regressions,"Regressões T05");
     const yearOf=day=>Math.ceil(day/360);
     const dateOf=day=>"Ano "+yearOf(day)+" · dia "+((day-1)%360+1);
     const exact=chronicle.events.find(e=>e.type==="birth"&&archive.series(chronicle,e.townIds[0]).some(p=>p.day===e.day));
@@ -352,7 +484,10 @@ async function main() {
       await page.locator("#period").focus();
       assert.match(await page.locator("#archiveSummary").textContent(),/Ano 2 · em andamento/);
       await compare(page,expected,2);
-      await page.keyboard.press("Tab");await focus(page,"archiveScroll");
+      await page.keyboard.press("Tab");await focus(page,"compareFirst");
+      await page.keyboard.press("Tab");await focus(page,"compareSecond");
+      await page.keyboard.press("Tab");await focus(page,"toggleLedger");
+      await page.keyboard.press("Enter");await focus(page,"archiveScroll");
       if(width===390) {
         assert(await page.locator("#archiveScroll").evaluate(el=>el.scrollWidth>el.clientWidth));
         await page.keyboard.press("ArrowRight");
@@ -369,11 +504,11 @@ async function main() {
       await page.locator("#openArchive").click();assert.equal(await page.locator("#period").inputValue(),"1","reopens on the consulted year");
       await page.keyboard.press("Escape");await closed(page);await focus(page,"openArchive");
       await page.locator("#openArchive").click();
+      await page.locator("#toggleLedger").click();
       const town=expected.towns[0],link=page.locator('#ledger [data-town="'+town.id+'"]');
       await link.focus();await page.keyboard.press("Enter");await closed(page);await focus(page,"focusName");
       assert.equal(await page.locator("#focusName").textContent(),town.name);
-      assert.equal(await page.locator("#inspectBody .detail-title strong").textContent(),town.name);
-      await page.locator("#inspectBody [data-person]").first().click();
+      await page.locator("#findings [data-person]").first().click();
       assert.equal(await page.locator("#inspectTitle").textContent(),"Habitante");
       await page.locator("#backBtn").click();await page.locator("#allTowns").click();
       assert.equal(await page.locator("#focusName").textContent(),"Povoados");
@@ -404,6 +539,7 @@ async function main() {
     assert.match(await legacyPage.locator("#notes").textContent(),/lacunas de coleta/);
     assert.match(await legacyPage.locator("#notes").textContent(),/mortes anteriores no mundo têm causa desconhecida/);
     await legacyPage.locator("#period").selectOption("1");await compare(legacyPage,partial,1);
+    await checkComparison(legacyPage,partial.towns[0],archive.get(partial,partial.towns[0].id,1),/Cobertura desconhecida/);
     assert.match(await legacyPage.locator("#ledger").textContent(),/Cobertura desconhecida · não verificado/);
     assert.match(await legacyPage.locator("#ledger").textContent(),/Sem observações neste ano/);
     await legacyPage.locator("#closeArchive").click();await closed(legacyPage);
@@ -418,6 +554,8 @@ async function main() {
     const {context:emptyContext,page:emptyPage}=await open({world:empty,width:390});
     await emptyPage.locator("#openArchive").click();await focus(emptyPage,"closeArchive");
     assert.equal(await emptyPage.locator("#period").isDisabled(),true);
+    assert.match(await emptyPage.locator("#comparisonUnavailable").textContent(),/pelo menos dois povoados/);
+    await emptyPage.locator("#toggleLedger").tap();
     assert.match(await emptyPage.locator("#ledger").textContent(),/Ainda não há registros anuais/);
     assert.equal(await emptyPage.locator("#ledger [data-town]").count(),0);
     await emptyPage.keyboard.press("Escape");await closed(emptyPage);await focus(emptyPage,"openArchive");
@@ -432,7 +570,7 @@ async function main() {
       await page.locator("#openArchive").click();const year=archive.years(w).at(-1);
       // The world can be past its last recorded year: the balance says so and offers it.
       if(year!==Math.floor((w.day-1)/360)+1) {
-        assert.equal(await page.locator("#period").inputValue(),"");
+        assert.equal(await page.locator("#period").inputValue(),"2");
         assert.match(await page.locator("#archiveSummary").textContent(),/Não há registros para o ano 2/);
         await page.locator("#period").selectOption(String(year));
       }
@@ -446,6 +584,7 @@ async function main() {
         assert.match(await page.locator("#ledger").textContent(),/Ainda não fundado neste ano/);
         await page.locator("#period").selectOption("20");
       }
+      await page.locator("#toggleLedger").click();
       await page.locator("#ledger [data-town]").first().click();await closed(page);await focus(page,"focusName");
       if(label==="extincao")assert.match(await page.locator("#findings").textContent(),/Povoado desabitado/);
       assert.deepEqual(await saved(page),w);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
