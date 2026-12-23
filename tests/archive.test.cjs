@@ -308,3 +308,38 @@ test("eventos locais usam identificadores estáveis, inclusive entre dois povoad
   for (const s of w.towns) s.name = "Mesmo nome";
   assert.deepEqual(event.townIds, ids);
 });
+
+test("cobertura que termina antes do fim de um ano histórico é parcial", () => {
+  const sim = require("../dist/sim.js"), archive = require("../dist/archive.js");
+  const w = archive.record(sim.create("Eden-01"));
+  while (w.day < 300) { sim.step(w); archive.record(w); }
+  while (w.day < 1100) sim.step(w);
+  w.history = [];
+  assert(w.towns.every(s => archive.get(w, s.id, 1).partial));
+  const point = archive.series(w).find(p => p.day === 300);
+  assert.deepEqual([point.pop, point.kind, point.partial], [51, "annual", true]);
+  assert(w.towns.every(s => archive.series(w, s.id).find(p => p.day === 300).partial));
+});
+
+test("anos completos e o ano em andamento não são marcados como parciais", () => {
+  const sim = require("../dist/sim.js"), archive = require("../dist/archive.js");
+  const w = archive.record(sim.create("Eden-01"));
+  while (w.day < 500) { sim.step(w); archive.record(w); }
+  w.history = [];
+  assert.deepEqual(archive.series(w).filter(p => p.kind === "annual").map(p => [p.day, p.partial]),
+    [[1, false], [360, false]]);
+});
+
+test("truncar o ano seguinte não muda o fechamento completo, e o zero de uma extinção não é parcial", () => {
+  const sim = require("../dist/sim.js"), archive = require("../dist/archive.js");
+  const w = archive.record(sim.create("Eden-01"));
+  while (w.day < 500) { sim.step(w); archive.record(w); }
+  while (w.day < 1100) sim.step(w);
+  w.history = [];
+  assert.deepEqual(archive.series(w).filter(p => p.kind === "annual").map(p => [p.day, p.partial]),
+    [[1, false], [360, false], [500, true]]);
+  const vale = archive.record(sim.create("Vale"));
+  while (vale.day < 9000) { sim.step(vale); archive.record(vale); }
+  const zero = archive.series(vale).find(p => p.day === 5091);
+  assert.deepEqual([zero.pop, zero.partial ?? false], [0, false]);
+});

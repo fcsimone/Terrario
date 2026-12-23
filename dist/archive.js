@@ -127,6 +127,86 @@ const Archive = (() => {
     if (r.unknownDeathsBefore) sentences.push(fmt(r.unknownDeathsBefore) + " mortes anteriores no mundo têm causa desconhecida; esse total não foi atribuído a este período.");
     return sentences.join(" ");
   }
-  return {record, years, get, byYear, byTown, describe};
+  // What the yearly ledger actually knows about one settlement: dated
+  // populations at the limits of each row, plus the days it covered.
+  function ledger(s, today) {
+    const values = new Map(), partial = new Set(), ranges = [];
+    let emptySince = null;
+    for (const r of (s.years || []).filter(current).sort((a,b) => a.year - b.year)) {
+      const {first, last, days} = r.coverage, yearStart = (r.year - 1) * YEAR + 1;
+      // `start` carried from the day before belongs to that day.
+      const startDay = r.baseline === "previous-day" ? first - 1 : first;
+      if (!values.has(startDay)) values.set(startDay, r.start);
+      values.set(last, r.end);
+      // A year is partial when it starts late, has holes or stops before its end
+      // (or before today). An emptied settlement has nothing left to observe.
+      const early = r.end !== 0 && last < Math.min(today, r.year * YEAR);
+      if (first !== yearStart || days !== last - first + 1 || early) {
+        partial.add(last);
+        // A start carried from the previous year's close stays as that year left it.
+        if (startDay >= yearStart) partial.add(startDay);
+      }
+      if (r.emptyDay) { values.set(r.emptyDay, 0); emptySince ??= r.emptyDay; }
+      if (r.end === 0) emptySince ??= last;
+      for (const range of r.coverage.ranges) {
+        const open = ranges.at(-1);
+        if (open && range.first <= open.last + 1) open.last = Math.max(open.last, range.last);
+        else ranges.push({first:range.first, last:range.last});
+      }
+    }
+    // Unknown is null. Zero only before the foundation or after an observed
+    // emptying: an empty settlement is never inhabited again.
+    const at = day => values.get(day) ?? (s.founded > day || (emptySince !== null && day >= emptySince) ? 0 : null);
+    const covered = (from, to) => (emptySince !== null && from >= emptySince) || s.founded > to ||
+      ranges.some(r => r.first <= Math.max(from + 1, s.founded) && r.last >= to);
+    return {values, partial, at, covered};
+  }
+  // Population over real days, for the world (townId null) or one settlement.
+  // Daily samples where they still exist; yearly ledger limits before that.
+  // A world total exists only for a date on which every settlement is known.
+  // `gap` means the line from the previous point would cross unknown days.
+  function series(w, townId = null) {
+    const town = townId === null ? null : w.towns.find(t => t.id === townId);
+    if (townId !== null && !town) return [];
+    const detail = [];
+    for (const h of w.history) {
+      const pop = town ? h.byTown?.find(t => t.id === townId)?.pop : h.pop;
+      if (!Number.isFinite(pop)) continue;
+      const previous = detail.at(-1);
+      detail.push({day:h.day, pop, kind:"detail", gap:!!previous && h.day - previous.day > 5});
+    }
+    const limit = detail.length ? detail[0].day : w.day;
+    const books = new Map(w.towns.map(s => [s.id, ledger(s, w.day)]));
+    const wanted = town ? [books.get(townId)] : [...books.values()];
+    const days = [...new Set([...books.values()].flatMap(b => [...b.values.keys()]))].sort((a,b) => a-b);
+    const yearly = [];
+    let skipped = false;
+    for (const day of days) {
+      if (day >= limit || (town && day < town.founded)) continue;
+      const pops = wanted.map(b => b.at(day));
+      if (!pops.length || pops.some(p => p === null)) { skipped = yearly.length > 0; continue; }
+      const previous = yearly.at(-1);
+      yearly.push({day, pop:pops.reduce((n,p) => n + p, 0), kind:"annual",
+        partial:wanted.some(b => b.partial.has(day)),
+        gap:!!previous && (skipped || !wanted.every(b => b.covered(previous.day, day)))});
+      skipped = false;
+    }
+    if (detail.length && yearly.length) {
+      const last = yearly.at(-1).day;
+      detail[0].gap = skipped || !wanted.every(b => b.covered(last, detail[0].day));
+    }
+    const points = [...yearly, ...detail];
+    // The day a settlement emptied is observed even between five-day samples.
+    for (const row of town?.years || []) {
+      if (!row.emptyDay || points.some(p => p.day === row.emptyDay)) continue;
+      const index = points.findIndex(p => p.day > row.emptyDay);
+      points.splice(index < 0 ? points.length : index, 0, {day:row.emptyDay, pop:0, kind:"detail", gap:false});
+    }
+    const end = points.at(-1);
+    if (!end || end.day < w.day) points.push({day:w.day, pop:town ? town.pop : w.people.length,
+      kind:"detail", gap:!!end && w.day - end.day > 5});
+    return points;
+  }
+  return {record, years, get, byYear, byTown, describe, series};
 })();
 if (typeof module !== "undefined") module.exports = Archive;

@@ -28,6 +28,10 @@ let world=loaded.world;
 A.record(world);
 let running=true,speed=1,layer="terrain",selectedTown=null,selectedPerson=null,zoom=1,pan={x:0,y:0},pointer=null,drag=null,lastEventKey="",lastInspector="",lastFrame=performance.now(),lastDraw=0,accum=0,lastTick=performance.now();
 let yearAdvance=null,lastInquiry="";
+// One period for every analysis view. from/to=null follows the present with
+// `span` days (0 = everything); otherwise the limits are fixed. cursor=null
+// reads the last point of the interval.
+let period={span:1800,from:null,to:null,cursor:null},chartPoints=[],chartScale=null,scrubbing=false,shownYear=null,yearOptions=0;
 const canvas=$("map"),ctx=canvas.getContext("2d"),area=$("mapArea"),base=D.createElement("canvas"),terrain=base.getContext("2d");
 const C=18;base.width=W*C;base.height=H*C;let view={w:800,h:500,scale:10,ox:0,oy:0,dpr:1};
 function hashAt(x,y,n=0){return T.noise(T.hash(world.seed)+n,x,y,1.15);}
@@ -257,7 +261,8 @@ function replacePanel(host,html,reset=false){
 }
 function townList(){return '<div class="town-list">'+world.towns.map(s=>'<button class="town-row" data-town="'+s.id+'" data-focus="town-'+s.id+'"><span class="town-dot" style="background:'+esc(s.color)+'"></span><span><strong>'+esc(s.name)+'</strong><small>'+dateLabel(s.founded)+'</small></span><span class="town-number">'+fmt(s.pop)+'<small>'+(s.pop?"habitantes":"desabitado")+'</small></span></button>').join("")+'</div>';}
 function updateInquiry(force=false){
- const key=world.day+":"+selectedTown;if(key===lastInquiry&&!force)return;lastInquiry=key;
+ const year=analysisYear(),key=world.day+":"+selectedTown+":"+year;if(key===lastInquiry&&!force)return;lastInquiry=key;
+ const yearChanged=year!==shownYear;shownYear=year;
  const s=world.towns.find(t=>t.id===selectedTown),host=$("findings");
  $("focusName").textContent=s?s.name:"Povoados";$("allTowns").hidden=!s;
  let content;
@@ -266,24 +271,26 @@ function updateInquiry(force=false){
   content='<p class="muted">'+fmt(active)+' povoados ativos · '+fmt(world.towns.length-active)+' desabitados. Escolha um povoado para investigar e localizar no mapa.</p>'+townList();
   if(!world.towns.length)content+='<p class="muted">Nenhum povoado registrado neste mundo.</p>';
  }else{
-  const rows=A.byTown(world,s.id).reverse(),latest=rows[0],origin=world.towns.find(t=>t.id===s.origin);
+  const rows=A.byTown(world,s.id).reverse(),openYear=rows.some(r=>r.year===year)?year:rows[0]?.year,latest=rows[0],origin=world.towns.find(t=>t.id===s.origin);
   const emptyDay=s.emptyDay||latest?.emptyDay;
   content='<p class="town-state">'+(s.pop?"Povoado ativo":"Povoado desabitado")+' · '+fmt(s.pop)+' habitantes</p><p class="muted">Povoado nº '+fmt(s.id)+' · Fundação: '+dateLabel(s.founded)+'.</p>';
   content+=origin?'<p class="muted">Origem: <button class="text-btn" data-town="'+origin.id+'" data-focus="origin">'+esc(origin.name)+'</button>.</p>':'<p class="muted">Comunidade fundadora deste mundo.</p>';
   if(!s.pop)content+='<p class="muted">'+(emptyDay?'Sem habitantes desde '+dateLabel(emptyDay)+'.':'A data em que ficou vazio é desconhecida.')+'</p>';
   content+='<button class="btn subtle locate-town" data-locate="'+s.id+'" data-focus="locate">Localizar no mapa</button><h3>Evidências do arquivo</h3>';
-  content+=rows.length?rows.map((row,i)=>'<details class="archive-evidence" data-year="'+row.year+'"'+(i===0?' open':'')+'><summary data-focus="year-'+row.year+'">Ano '+fmt(row.year)+' · '+row.status+(row.partial?' · parcial':'')+(!row.verified?' · cobertura desconhecida':'')+'</summary><p>'+esc(A.describe(s,row))+'</p></details>').join(""):'<p class="muted">Histórico indisponível: não há observações registradas para este povoado.</p>';
+  content+=rows.length?rows.map((row,i)=>'<details class="archive-evidence" data-year="'+row.year+'"'+(row.year===openYear?' open':'')+'><summary data-focus="year-'+row.year+'">Ano '+fmt(row.year)+' · '+row.status+(row.partial?' · parcial':'')+(!row.verified?' · cobertura desconhecida':'')+'</summary><p>'+esc(A.describe(s,row))+'</p></details>').join(""):'<p class="muted">Histórico indisponível: não há observações registradas para este povoado.</p>';
   content+='<p class="muted">Anos ausentes estão indisponíveis. Dias críticos indicam menos de duas unidades de alimento por morador ao fim do dia; não são uma contagem de mortes.</p>';
   const events=world.events.filter(e=>Array.isArray(e.townIds)&&e.townIds.includes(s.id));
   content+='<h3>Crônica do povoado</h3><p class="muted">Até 45 eventos atribuídos a este povoado entre os 180 registros mais recentes do mundo. Eventos antigos sem identificação permanecem na crônica global.</p><div class="local-events">'+(events.length?eventMarkup(events):'<p class="muted">Nenhum evento atribuído disponível nos registros conservados.</p>')+'</div>';
  }
  replacePanel(host,content,force);
+ if(s&&yearChanged){const el=host.querySelector('details[data-year="'+year+'"]');if(el)el.open=true;}
 }
 // Archive readers return copies; rendering never collects or changes a day.
 function renderArchive(){
  const year=Number($("period").value),rows=A.byYear(world,year),byTown=new Map(rows.map(r=>[r.townId,r]));
  const currentYear=Math.floor((world.day-1)/360)+1;
- $("archiveSummary").textContent=rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
+ const known=A.years(world);
+ $("archiveSummary").textContent=!year&&known.length?"Não há registros para o ano "+fmt(analysisYear())+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
  if(!rows.length){
   $("ledger").innerHTML='<tr><td colspan="9" class="archive-empty">Ainda não há registros anuais disponíveis para comparar.</td></tr>';
   $("notes").innerHTML='<p>Anos sem observações estão indisponíveis. A coleta ocorre ao criar ou retomar um mundo e após cada dia simulado.</p>';
@@ -293,7 +300,7 @@ function renderArchive(){
  $("ledger").innerHTML=world.towns.map(s=>{
   const r=byTown.get(s.id),unavailable=s.founded>(year*360)?"Ainda não fundado neste ano":"Sem observações neste ano";
   const coverage=!r?unavailable:!r.verified?"Cobertura desconhecida · não verificado":fmt(r.coverage.days)+" dias observados · "+(r.coverage.complete?"ano completo":r.partial?"parcial":r.status)+" · "+r.coverage.ranges.map(range=>dateLabel(range.first)+(range.first===range.last?"":" a "+dateLabel(range.last))).join("; ");
-  return '<tr><th scope="row"><button class="archive-town" data-town="'+s.id+'">'+esc(s.name)+'</button><small>'+(s.pop?"Atualmente ativo":"Atualmente desabitado")+'</small></th>'+["start","born","hunger","age","out","end","low"].map(key=>'<td>'+value(r?.[key])+'</td>').join("")+'<td class="coverage">'+esc(coverage)+'</td></tr>';
+  return '<tr'+(s.id===selectedTown?' class="selected"':'')+'><th scope="row"><button class="archive-town" data-town="'+s.id+'">'+esc(s.name)+'</button><small>'+(s.pop?"Atualmente ativo":"Atualmente desabitado")+'</small></th>'+["start","born","hunger","age","out","end","low"].map(key=>'<td>'+value(r?.[key])+'</td>').join("")+'<td class="coverage">'+esc(coverage)+'</td></tr>';
  }).join("");
  $("notes").innerHTML='<p>Zero indica uma ocorrência observada com valor zero. O traço (—) indica dado indisponível. Início e fim são as populações nos limites observados; contagens cobrem somente os trechos registrados. Dias fora da cobertura não representam zero. Anos ausentes estão indisponíveis.</p>'+rows.map(r=>{
   const s=world.towns.find(t=>t.id===r.townId);
@@ -305,11 +312,13 @@ let archiveRunning=false,archiveTown=null;
 function openArchive(){
  if(yearAdvance||D.querySelector("dialog[open]"))return;
  archiveRunning=running;archiveTown=null;setRunning(false);update();
- const years=A.years(world).reverse(),period=$("period");
- period.innerHTML=years.length?years.map(year=>'<option value="'+year+'">Ano '+fmt(year)+(year===Math.floor((world.day-1)/360)+1?' · em andamento':' · concluído')+'</option>').join(""):'<option value="">Sem períodos disponíveis</option>';
- period.disabled=!years.length;period.value=years.length?String(years[0]):"";
+ const years=A.years(world).reverse(),list=$("period"),wanted=analysisYear();
+ list.innerHTML=years.length?years.map(year=>'<option value="'+year+'">Ano '+fmt(year)+(year===Math.floor((world.day-1)/360)+1?' · em andamento':' · concluído')+'</option>').join(""):'<option value="">Sem períodos disponíveis</option>';
+  const missing=years.length&&!years.includes(wanted);
+ if(missing)list.innerHTML='<option value="">Ano '+fmt(wanted)+' · sem dados (escolha outro)</option>'+list.innerHTML;
+ list.disabled=!years.length;list.value=years.includes(wanted)?String(wanted):"";
  renderArchive();$("archive").showModal();
- (years.length?period:$("closeArchive")).focus();
+ (years.length?list:$("closeArchive")).focus();
 }
 function stat(label,v){return '<div class="detail-stat"><span>'+esc(label)+'</span><strong>'+esc(v)+'</strong></div>';}
 function trait(label,v){return '<div class="trait"><span>'+label+'</span><b>'+v+'%</b><div class="trait-track"><i style="width:'+v+'%"></i></div></div>';}
@@ -322,16 +331,111 @@ function updateInspector(force=false){
  else{$("inspectTitle").textContent="Assentamentos";$("backBtn").hidden=true;content=townList()+(world.towns.some(s=>s.pop)?"":'<p class="muted">Nenhuma comunidade ativa. Os povoados registrados continuam consultáveis.</p>');}
  replacePanel(host,content,force);
 }
-function chart(){
- const data=world.history.slice(-120);if(!data.length)return;
- function drawChart(c,small){let cw=small?106:c.clientWidth,ch=small?50:155,d=Math.min(devicePixelRatio||1,2);if(cw<1)return;c.width=Math.round(cw*d);c.height=Math.round(ch*d);const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);let pad=small?4:18,pl=small?4:47,pr=small?4:18,pt=small?5:12,pb=small?5:22,ww=cw-pl-pr,hh=ch-pt-pb, max=Math.max(...data.map(v=>v.pop),10),min=small?Math.min(...data.map(v=>v.pop))*.94:0;if(max-min<4)max=min+4;max=small?max*1.03:Math.ceil(max/10)*10;const xy=(v,i)=>[pl+(data.length===1?ww*.5:i/(data.length-1)*ww),pt+hh-(v.pop-min)/(max-min)*hh];
- if(!small){g.font="11px system-ui";g.textBaseline="middle";g.textAlign="right";for(let i=0;i<=3;i++){let y=pt+hh*i/3;g.strokeStyle="#344639";g.lineWidth=1;g.beginPath();g.moveTo(pl,y);g.lineTo(cw-pr,y);g.stroke();g.fillStyle="#9bac9c";g.fillText(Math.round(max-(max-min)*i/3),pl-9,y);}g.textBaseline="top";g.textAlign="left";g.fillText("Dia "+data[0].day,pl,ch-15);g.textAlign="right";g.fillText("Dia "+data[data.length-1].day,cw-pr,ch-15);}
- const pts=data.map(xy);let grad=g.createLinearGradient(0,pt,0,ch-pb);grad.addColorStop(0,"#a6c98e55");grad.addColorStop(1,"#a6c98e04");g.beginPath();g.moveTo(pts[0][0],ch-pb);pts.forEach(p=>g.lineTo(...p));g.lineTo(pts[pts.length-1][0],ch-pb);g.closePath();g.fillStyle=grad;g.fill();g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.strokeStyle="#bbdca0";g.lineWidth=small?1.8:2;g.lineJoin="round";g.stroke();const p=pts[pts.length-1];g.fillStyle="#c7e1ad";g.beginPath();g.arc(p[0],p[1],small?2:3,0,Math.PI*2);g.fill();
+const yearOfDay=day=>Math.floor((day-1)/360)+1;
+function interval(){
+ if(period.to!==null)return {from:period.from,to:period.to};
+ return {from:period.span?Math.max(1,world.day-period.span+1):1,to:world.day};
+}
+const analysisYear=()=>yearOfDay(period.cursor??interval().to);
+function setPeriod(change){
+ period={...period,...change};
+ $("span").value=period.to!==null&&period.custom?"custom":String(period.span);
+ chart();updateInquiry();
+}
+const present=()=>({from:null,to:null,cursor:null,custom:false});
+function showYears(first,last){
+ setPeriod({from:(first-1)*360+1,to:last*360,cursor:null,custom:true});
+}
+function moveWindow(direction){
+ const {from,to}=interval(),length=to-from;
+ const step=Math.ceil((length+1)/2);
+ const start=Math.max(1,Math.min(from+direction*step,Math.max(1,world.day-length)));
+ setPeriod({from:start,to:start+length,cursor:null});
+}
+function setCursor(index){
+ const point=chartPoints[index];if(!point)return;
+ // Consulting a date fixes the limits, also when the window was at the present.
+ setPeriod({...interval(),cursor:point.day});
+}
+function cursorFromPointer(e){
+ if(!chartScale||!chartPoints.length)return;
+ const day=chartScale.day(e.clientX-$("history").getBoundingClientRect().left);
+ let best=0;chartPoints.forEach((p,i)=>{if(Math.abs(p.day-day)<Math.abs(chartPoints[best].day-day))best=i;});
+ setCursor(best);
+}
+function drawHistory(){
+ const {from,to}=interval(),town=world.towns.find(t=>t.id===selectedTown);
+ const all=A.series(world,town?town.id:null);
+ chartPoints=all.filter(p=>p.day>=from&&p.day<=to);
+ let index=chartPoints.length-1;
+ if(period.cursor!==null)chartPoints.forEach((p,i)=>{if(Math.abs(p.day-period.cursor)<Math.abs(chartPoints[index].day-period.cursor))index=i;});
+ const point=chartPoints[index],slider=$("cursor");
+ slider.max=String(Math.max(0,index<0?0:chartPoints.length-1));slider.value=String(Math.max(0,index));slider.disabled=index<0;
+ const collected=all.length?all[0].day:null;
+ let text=!point?(collected!==null&&to<collected?"Sem dados neste intervalo. A coleta começa em "+dateLabel(collected)+".":"Sem dados neste intervalo."):
+  dateLabel(point.day)+": "+fmt(point.pop)+" habitantes"+(point.kind==="annual"?" (resumo anual"+(point.partial?", ano parcial":"")+")":"");
+ if(point&&collected>from)text+=". Coleta a partir de "+dateLabel(collected)+".";
+ if($("readout").textContent!==text){$("readout").textContent=text;slider.setAttribute("aria-valuetext",text);}
+ // A chosen window can reach past today: say where the observations stop.
+ const ahead=to>world.day&&chartPoints.length>0;
+ $("windowNote").hidden=!ahead;
+ $("windowNote").textContent=ahead?"Última observação: "+dateLabel(world.day)+". A janela selecionada termina em "+dateLabel(to)+".":"";
+ $("historyTitle").textContent=town?"História de "+town.name:"História demográfica";
+ $("chartSeries").textContent=town?"População do povoado":"População total";
+ $("historyRange").textContent=dateLabel(from)+" – "+dateLabel(to);
+ $("chartTotal").textContent=fmt(town?town.pop:world.people.length)+" habitantes hoje";
+ $("windowBack").disabled=from<=1;
+ $("windowForward").disabled=period.to===null||to>=world.day;
+ $("toPresent").disabled=period.to===null;
+ const years=yearOfDay(world.day);
+ // Rebuilding a list the person has open would close it.
+ if(yearOptions!==years&&![$("fromYear"),$("toYear")].includes(D.activeElement)){
+  const options=Array.from({length:years},(_,i)=>'<option value="'+(i+1)+'">Ano '+fmt(i+1)+'</option>').join("");
+  $("fromYear").innerHTML=options;$("toYear").innerHTML=options;yearOptions=years;
  }
- drawChart($("spark"),true);drawChart($("history"),false);$("historyRange").textContent="Dia "+data[0].day+" – "+data[data.length-1].day;$("chartTotal").textContent=fmt(world.people.length)+" habitantes";
+ $("fromYear").value=String(yearOfDay(from));$("toYear").value=String(yearOfDay(to));
+ const c=$("history"),cw=c.clientWidth,ch=155,d=Math.min(devicePixelRatio||1,2);if(cw<1)return;
+ c.width=Math.round(cw*d);c.height=Math.round(ch*d);const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);
+ const pl=47,pr=18,pt=12,pb=22,ww=cw-pl-pr,hh=ch-pt-pb,max=Math.ceil(Math.max(10,...chartPoints.map(p=>p.pop))/10)*10,width=Math.max(1,to-from);
+ const x=day=>pl+(day-from)/width*ww,y=pop=>pt+hh-pop/max*hh;
+ chartScale={day:px=>from+(px-pl)/ww*width};
+ g.font="11px system-ui";g.textBaseline="middle";g.textAlign="right";
+ for(let i=0;i<=3;i++){const gy=pt+hh*i/3;g.strokeStyle="#344639";g.lineWidth=1;g.beginPath();g.moveTo(pl,gy);g.lineTo(cw-pr,gy);g.stroke();g.fillStyle="#9bac9c";g.fillText(Math.round(max-max*i/3),pl-9,gy);}
+ g.textBaseline="top";g.textAlign="left";g.fillText("Ano "+fmt(yearOfDay(from)),pl,ch-15);g.textAlign="right";g.fillText(ahead?"fim: dia "+fmt((to-1)%360+1):"Ano "+fmt(yearOfDay(to)),cw-pr,ch-15);
+ if(ahead){
+  const now=x(world.day);
+  g.fillStyle="#0d1610aa";g.fillRect(now,pt,cw-pr-now,hh);
+  g.strokeStyle="#dea86d";g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(now,pt);g.lineTo(now,pt+hh);g.stroke();g.setLineDash([]);
+  // Keep the label inside the plot on whichever side of the line has room.
+  const left=now-pl>110;g.textAlign=left?"right":"left";g.fillStyle="#dea86d";
+  g.fillText("observado até dia "+fmt((world.day-1)%360+1),now+(left?-6:6),pt+hh-16);
+ }
+ g.strokeStyle="#bbdca0";g.fillStyle="#c7e1ad";g.lineWidth=2;g.lineJoin="round";
+ chartPoints.forEach((p,i)=>{
+  const prev=chartPoints[i-1],next=chartPoints[i+1];
+  if(prev&&!p.gap){g.setLineDash(p.kind==="annual"||prev.kind==="annual"?[5,4]:[]);g.beginPath();g.moveTo(x(prev.day),y(prev.pop));g.lineTo(x(p.day),y(p.pop));g.stroke();}
+  // Yearly limits and isolated observations need a marker of their own.
+  if(p.kind==="annual"||((!prev||p.gap)&&(!next||next.gap))){g.beginPath();g.arc(x(p.day),y(p.pop),2,0,Math.PI*2);g.fill();}
+ });
+ g.setLineDash([]);
+ if(point){
+  g.strokeStyle="#fff3a9";g.lineWidth=1;g.beginPath();g.moveTo(x(point.day),pt);g.lineTo(x(point.day),pt+hh);g.stroke();
+  g.beginPath();g.arc(x(point.day),y(point.pop),3.5,0,Math.PI*2);g.fill();
+ }
+}
+function chart(){
+ drawHistory();
+ const data=world.history.slice(-120);if(!data.length)return;
+ function drawChart(c){
+  const cw=106,ch=50,d=Math.min(devicePixelRatio||1,2);c.width=Math.round(cw*d);c.height=Math.round(ch*d);const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);
+  const min=Math.min(...data.map(v=>v.pop))*.94;let max=Math.max(...data.map(v=>v.pop),10);if(max-min<4)max=min+4;max*=1.03;
+  const pts=data.map((v,i)=>[4+(data.length===1?49:i/(data.length-1)*98),5+40-(v.pop-min)/(max-min)*40]);
+  const grad=g.createLinearGradient(0,5,0,45);grad.addColorStop(0,"#a6c98e55");grad.addColorStop(1,"#a6c98e04");g.beginPath();g.moveTo(pts[0][0],45);pts.forEach(p=>g.lineTo(...p));g.lineTo(pts[pts.length-1][0],45);g.closePath();g.fillStyle=grad;g.fill();g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.strokeStyle="#bbdca0";g.lineWidth=1.8;g.lineJoin="round";g.stroke();const p=pts[pts.length-1];g.fillStyle="#c7e1ad";g.beginPath();g.arc(p[0],p[1],2,0,Math.PI*2);g.fill();
+ }
+ drawChart($("spark"));
 }
 function update(){
- const s=T.stats(world);$("worldName").textContent=world.seed;$("date").textContent="Ano "+s.year+" · dia "+s.dayOfYear;$("season").textContent=s.season+" · "+world.weather;$("seasonIcon").textContent={Primavera:"✳",Verão:"☀",Outono:"✽",Inverno:"❄"}[s.season];$("pop").textContent=fmt(s.pop);$("towns").textContent=fmt(s.towns);$("food").textContent=fmt(s.food);$("health").textContent=s.health+"%";$("births").textContent=fmt(s.births);$("deaths").textContent=fmt(s.deaths);$("migrations").textContent=fmt(world.migrations);$("wood").textContent=fmt(s.wood);
+ const s=T.stats(world);$("worldName").textContent=world.seed;$("date").textContent="Ano "+s.year+" · dia "+s.dayOfYear;$("mapDate").textContent=dateLabel(world.day);$("season").textContent=s.season+" · "+world.weather;$("seasonIcon").textContent={Primavera:"✳",Verão:"☀",Outono:"✽",Inverno:"❄"}[s.season];$("pop").textContent=fmt(s.pop);$("towns").textContent=fmt(s.towns);$("food").textContent=fmt(s.food);$("health").textContent=s.health+"%";$("births").textContent=fmt(s.births);$("deaths").textContent=fmt(s.deaths);$("migrations").textContent=fmt(world.migrations);$("wood").textContent=fmt(s.wood);
  let days=s.pop?s.food/s.pop:0;$("foodNote").textContent=s.pop?days.toFixed(1).replace(".",",")+" dias de reserva":"unidades em estoque";$("healthNote").textContent=s.health>90?"população estável":s.health>60?"saúde sob pressão":"saúde crítica";$("popChange").textContent=s.births||s.deaths?(s.births-s.deaths>=0?"+":"")+fmt(s.births-s.deaths)+" desde a fundação":"habitantes vivos";
  reconcileSelection();updateEvents();updateInspector();updateInquiry();chart();
 }
@@ -404,7 +508,7 @@ function selectTown(id,{center=false,focus=false}={}){
  if(id!==null&&!town)return false;
  selectedTown=id;selectedPerson=null;
  if(center&&town){pan.x=(W/2-town.x-.5)*view.scale;pan.y=(H/2-town.y-.5)*view.scale;updateView();}
- updateInspector(true);updateInquiry(true);draw(performance.now());
+ updateInspector(true);updateInquiry(true);chart();draw(performance.now());
  $("selectionStatus").textContent=town?town.name+" selecionado. "+(town.pop?fmt(town.pop)+" habitantes.":"Povoado desabitado."):"Visão geral de todos os povoados.";
  if(focus)$("focusName").focus({preventScroll:true});
  return true;
@@ -434,7 +538,21 @@ $("findings").onclick=e=>{
 $("allTowns").onclick=()=>selectTown(null,{focus:true});
 $("openArchive").onclick=openArchive;
 $("closeArchive").onclick=()=>$("archive").close();
-$("period").onchange=renderArchive;
+$("period").onchange=()=>{const year=Number($("period").value);if(!year)return;showYears(year,year);renderArchive();};
+$("span").onchange=()=>setPeriod({...present(),span:Number($("span").value)});
+$("fromYear").onchange=()=>{const first=Number($("fromYear").value);showYears(first,Math.max(first,Number($("toYear").value)));};
+$("toYear").onchange=()=>{const last=Number($("toYear").value);showYears(Math.min(last,Number($("fromYear").value)),last);};
+$("windowBack").onclick=()=>moveWindow(-1);
+$("windowForward").onclick=()=>moveWindow(1);
+$("toPresent").onclick=()=>setPeriod(present());
+$("cursor").addEventListener("input",()=>setCursor(Number($("cursor").value)));
+// At the newest point a click or End changes no value, but still picks a date.
+const pickCurrent=()=>setCursor(Number($("cursor").value));
+$("cursor").addEventListener("click",pickCurrent);
+$("cursor").addEventListener("keyup",e=>{if(["Enter","Home","End","PageUp","PageDown","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))pickCurrent();});
+$("history").addEventListener("pointerdown",e=>{scrubbing=true;$("history").setPointerCapture(e.pointerId);cursorFromPointer(e);});
+$("history").addEventListener("pointermove",e=>{if(scrubbing)cursorFromPointer(e);});
+for(const type of ["pointerup","pointercancel"])$("history").addEventListener(type,()=>{scrubbing=false;});
 $("ledger").onclick=e=>{
  const b=e.target.closest("[data-town]");if(!b||!world.towns.some(s=>s.id===Number(b.dataset.town)))return;
  archiveTown=Number(b.dataset.town);$("archive").close();
@@ -457,7 +575,7 @@ $("helpBtn").onclick=()=>$("helpDialog").showModal();$("closeHelp").onclick=$("d
 let wasRunning=true;$("newBtn").onclick=()=>{if(yearAdvance)return;wasRunning=running;setRunning(false);$("seed").value=world.seed==="Eden-01"?"Eden-02":"Mundo-"+Math.floor(Math.random()*90000+10000);$("newDialog").showModal();};
 $("randomSeed").onclick=()=>$("seed").value="Mundo-"+Math.random().toString(36).slice(2,9).toUpperCase();$("closeNew").onclick=e=>{e.preventDefault();$("newDialog").close();};$("cancelNew").onclick=()=>$("newDialog").close();
 $("newDialog").addEventListener("close",()=>setRunning(wasRunning));
-$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();lastEventKey="";lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
+$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);period={...period,...present()};yearOptions=0;$("span").value=String(period.span);selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();lastEventKey="";lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
 $("exportBtn").onclick=()=>{update();const data=Persistence.exportData(world);let blob=new Blob([data.json],{type:"application/json"}),url=URL.createObjectURL(blob),a=D.createElement("a");a.href=url;a.download=data.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 window.addEventListener("beforeunload",save);window.addEventListener("pagehide",save);window.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","BUTTON"].includes(D.activeElement?.tagName)&&!D.querySelector("dialog[open]")){e.preventDefault();setRunning(!running);}});
 new ResizeObserver(()=>{resize();chart();}).observe(area);paintBase();resize();update();setRunning(true);

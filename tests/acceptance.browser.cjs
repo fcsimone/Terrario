@@ -128,7 +128,7 @@ async function main() {
       await page.screenshot({path:path.join(evidence,"etapa07-arquivo-"+width+"px.png"),fullPage:true});
       await page.locator("#closeArchive").click();await closed(page);await focus(page,"openArchive");
       assert.equal(await page.locator("#runText").textContent(),"Pausado");
-      await page.locator("#openArchive").click();assert.equal(await page.locator("#period").inputValue(),"2");
+      await page.locator("#openArchive").click();assert.equal(await page.locator("#period").inputValue(),"1","reopens on the consulted year");
       await page.keyboard.press("Escape");await closed(page);await focus(page,"openArchive");
       await page.locator("#openArchive").click();
       const town=expected.towns[0],link=page.locator('#ledger [data-town="'+town.id+'"]');
@@ -151,7 +151,7 @@ async function main() {
       await reopened.locator("#playBtn").click();await reopened.locator("#openArchive").click();
       assert.equal(await reopened.locator("#runText").textContent(),"Pausado");
       await reopened.locator("#closeArchive").click();await closed(reopened);
-      assert.equal(await reopened.locator("#runText").textContent(),"Em evolução");
+      await reopened.waitForFunction(()=>document.getElementById("runText").textContent==="Em evolução");
       await context.close();
       report.scenarios.push({width,seed:"São João",start:1,end:362,archiveBothYears:true,numbersExact:true,continuousBalance:true,
         keyboardFocus:true,tableScroll:width===390,noOverflow:true,readOnlyNavigation:true,nativeExport:true,closeReopen:true,clockRestored:true});
@@ -191,7 +191,14 @@ async function main() {
     const long=advance(archive.record(sim.create()),7199);sim.normalize(clone(long));
     for(const [label,w] of [["extincao",extinct],["20-anos",long]]) {
       const {context,page}=await open({world:w,width:390});
-      await page.locator("#openArchive").click();const year=archive.years(w).at(-1);await compare(page,w,year);
+      await page.locator("#openArchive").click();const year=archive.years(w).at(-1);
+      // The world can be past its last recorded year: the balance says so and offers it.
+      if(year!==Math.floor((w.day-1)/360)+1) {
+        assert.equal(await page.locator("#period").inputValue(),"");
+        assert.match(await page.locator("#archiveSummary").textContent(),/Não há registros para o ano 2/);
+        await page.locator("#period").selectOption(String(year));
+      }
+      await compare(page,w,year);
       if(label==="extincao") {
         assert.equal(year,1);assert.match(await page.locator("#ledger").textContent(),/Atualmente desabitado/);
         assert.match(await page.locator("#notes").textContent(),/Ficou sem habitantes no dia 2 do ano 1/);
