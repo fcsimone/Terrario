@@ -58,3 +58,18 @@ select:focus-visible,.scroll:focus-visible{outline:2px solid #c7e4a9;outline-off
 @media(max-width:580px) {
   .map-head .layer {flex:1 1 0;min-width:0}
 }
+#personDetail #inspectTitle{margin:0;color:var(--accent)}
+#personDetail #inspectBody{padding:0 15px 15px}
+#findings .inhabitants{margin-top:0}
+.comparison,.comparison-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.comparison-controls label{display:grid;gap:4px;min-width:0}
+.comparison{margin:12px 0}
+.comparison article{min-width:0;padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);overflow-wrap:anywhere}
+.comparison h3{margin:0;color:var(--accent)}
+.comparison dl{margin:8px 0 0}
+.comparison dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.comparison dl>div.comparison-coverage{grid-template-columns:minmax(0,1fr)}
+.comparison dd{margin:0;font-variant-numeric:tabular-nums}
+#comparisonControls[hidden]{display:none}
+#toggleLedger{margin:4px 0 12px}
+@media(max-width:580px){.comparison,.comparison-controls{grid-template-columns:minmax(0,1fr)}}
