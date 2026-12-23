@@ -534,6 +534,10 @@ $("windowBack").onclick=()=>moveWindow(-1);
 $("windowForward").onclick=()=>moveWindow(1);
 $("toPresent").onclick=()=>setPeriod(present());
 $("cursor").addEventListener("input",()=>setCursor(Number($("cursor").value)));
+// At the newest point a click or End changes no value, but still picks a date.
+const pickCurrent=()=>setCursor(Number($("cursor").value));
+$("cursor").addEventListener("click",pickCurrent);
+$("cursor").addEventListener("keyup",e=>{if(["Enter","Home","End","PageUp","PageDown","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))pickCurrent();});
 $("history").addEventListener("pointerdown",e=>{scrubbing=true;$("history").setPointerCapture(e.pointerId);cursorFromPointer(e);});
 $("history").addEventListener("pointermove",e=>{if(scrubbing)cursorFromPointer(e);});
 for(const type of ["pointerup","pointercancel"])$("history").addEventListener(type,()=>{scrubbing=false;});

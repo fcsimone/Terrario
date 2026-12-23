@@ -579,6 +579,10 @@ test("anos escolhidos ficam fixos, inclusive ao consultar no presente e trocar d
   let range=app.text("historyRange");const saved=app.world();
   app.click("stepBtn");assert.equal(app.text("historyRange"),range,"consulting at the present freezes the window");
   app.click("toPresent");assert.notEqual(app.text("historyRange"),range);
+  for(const [type,props] of [["keyup",{key:"End"}],["click",{}]]){
+    el("cursor").value=el("cursor").max;el("cursor").dispatch(type,props);range=app.text("historyRange");
+    app.click("stepBtn");assert.equal(app.text("historyRange"),range,type+" on the newest point freezes");app.click("toPresent");
+  }
   change("fromYear","2");change("toYear","3");
   assert.equal(app.text("historyRange"),"Ano 2 · dia 1 – Ano 3 · dia 360");
   assert.equal(el("span").value,"custom");
