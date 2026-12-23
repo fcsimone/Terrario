@@ -2,6 +2,28 @@
 "use strict";
 const T=typeof module!=="undefined"?require("./sim.js"):root.Terrarium;
 const A=typeof module!=="undefined"?require("./archive.js"):Archive;
+const yearOfDay=day=>Math.floor((day-1)/360)+1;
+function eventTowns(event){
+ return !["world","nature"].includes(event.type)&&Array.isArray(event.townIds)?event.townIds:[];
+}
+function filterEvents(events,{first=1,last=Infinity,town=null,type=""}){
+ return events.filter(event=>{
+  const year=yearOfDay(event.day);
+  return year>=first&&year<=last&&(!type||event.type===type)&&
+   (town===null||eventTowns(event).includes(town));
+ }).sort((a,b)=>b.day-a.day);
+}
+function eventTownFor(event,filteredTown){
+ const towns=[...new Set(eventTowns(event))];
+ return towns.includes(filteredTown)?filteredTown:towns.length===1?towns[0]:null;
+}
+function nearestPoint(points,day){
+ return points.reduce((best,point,index)=>{
+  if(best<0)return index;
+  const gap=Math.abs(point.day-day),bestGap=Math.abs(points[best].day-day);
+  return gap<bestGap||(gap===bestGap&&point.day<points[best].day)?index:best;
+ },-1);
+}
 const STORE="terrario.world.v1";
 const Persistence={
  STORE,
@@ -19,19 +41,19 @@ const Persistence={
  },
  exportData(world){return {json:JSON.stringify(world,null,2),filename:"terrario-"+world.seed.replace(/[^A-Za-z0-9_-]/g,"-")+"-dia-"+world.day+".json"};}
 };
-if(typeof module!=="undefined")module.exports=Persistence;
+if(typeof module!=="undefined")module.exports={...Persistence,filterEvents,eventTownFor,nearestPoint};
 if(typeof document==="undefined")return;
 const W=T.W,H=T.H,$=id=>document.getElementById(id),D=document;
 const fmt=n=>Math.round(n).toLocaleString("pt-BR"),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const loaded=Persistence.load();
 let world=loaded.world;
 A.record(world);
-let running=true,speed=1,layer="terrain",selectedTown=null,selectedPerson=null,zoom=1,pan={x:0,y:0},pointer=null,drag=null,lastEventKey="",lastInspector="",lastFrame=performance.now(),lastDraw=0,accum=0,lastTick=performance.now();
+let running=true,speed=1,layer="terrain",selectedTown=null,selectedPerson=null,zoom=1,pan={x:0,y:0},pointer=null,drag=null,lastInspector="",lastFrame=performance.now(),lastDraw=0,accum=0,lastTick=performance.now();
 let yearAdvance=null,lastInquiry="";
 // One period for every analysis view. from/to=null follows the present with
 // `span` days (0 = everything); otherwise the limits are fixed. cursor=null
 // reads the last point of the interval.
-let period={span:1800,from:null,to:null,cursor:null},chartPoints=[],chartScale=null,scrubbing=false,shownYear=null,yearOptions=0;
+let period={span:1800,from:null,to:null,cursor:null,eventDay:null},chartPoints=[],chartScale=null,scrubbing=false,shownYear=null,yearOptions=0;
 const canvas=$("map"),ctx=canvas.getContext("2d"),area=$("mapArea"),base=D.createElement("canvas"),terrain=base.getContext("2d");
 const C=18;base.width=W*C;base.height=H*C;let view={w:800,h:500,scale:10,ox:0,oy:0,dpr:1};
 function hashAt(x,y,n=0){return T.noise(T.hash(world.seed)+n,x,y,1.15);}
@@ -246,9 +268,91 @@ function draw(now){
  ctx.restore();
 }
 const icons={foundation:"⌂",world:"✳",nature:"☼",trade:"↔",growth:"▦",birth:"✿",loss:"–",tension:"!"};
-const dateLabel=day=>"Ano "+fmt(Math.floor((day-1)/360)+1)+" · dia "+fmt((day-1)%360+1);
-function eventMarkup(events){return events.slice(0,45).map(e=>'<article class="event"><div class="event-icon '+esc(e.type)+'" aria-hidden="true">'+(icons[e.type]||"·")+'</div><div><time>'+dateLabel(e.day)+'</time><strong>'+esc(e.title)+'</strong><p>'+esc(e.detail)+'</p></div></article>').join("");}
-function updateEvents(){const key=JSON.stringify(world.events);if(key===lastEventKey)return;lastEventKey=key;$("eventCount").textContent=fmt(world.events.length);const list=$("eventList"),old=list.scrollTop;list.innerHTML=eventMarkup(world.events);if(old>30)list.scrollTop=old;}
+const dateLabel=day=>"Ano "+fmt(yearOfDay(day))+" · dia "+fmt((day-1)%360+1);
+const eventTypes={world:"Mundo",foundation:"Fundação",nature:"Natureza",growth:"Crescimento",birth:"Nascimento",loss:"Perda",tension:"Tensão",trade:"Troca"};
+const eventFilters=["eventFrom","eventTo","eventTown","eventType"].map($);
+const [eventFrom,eventTo,eventTown,eventType]=eventFilters;
+const eventList=$("eventList"),eventRows=new Map();
+const emptyEvents=D.createElement("p");
+emptyEvents.className="muted";
+emptyEvents.textContent="Nenhum evento corresponde aos filtros.";
+let retainedEvents=null,eventYears=0,eventTownIds=new Set();
+for(const [type,label] of Object.entries(eventTypes))eventType.add(new Option(label,type));
+
+function makeEventRow(event){
+ const row=D.createElement("article");
+ row.className="event";
+ row.innerHTML='<div class="event-icon '+esc(event.type)+'" aria-hidden="true">'+(icons[event.type]||"·")+'</div><div><time>'+dateLabel(event.day)+'</time> · '+esc(eventTypes[event.type]||event.type)+'<strong>'+esc(event.title)+'</strong><p>'+esc(event.detail)+'</p><button class="event-chart text-btn" type="button">Ver no gráfico</button></div>';
+ const button=row.querySelector("button");
+ button.setAttribute("aria-label","Ver no gráfico: "+event.title+", "+dateLabel(event.day));
+ button.onclick=()=>openEventHistory(event);
+ return row;
+}
+function renderEvents(resetScroll=false){
+ const events=retainedEvents??[];
+ const matches=filterEvents(events,{
+  first:Number(eventFrom.value)||1,last:Number(eventTo.value)||Infinity,
+  town:eventTown.value?Number(eventTown.value):null,type:eventType.value
+ });
+ const count=fmt(matches.length)+" de "+fmt(events.length)+" registros";
+ if($("eventCount").textContent!==count)$("eventCount").textContent=count;
+
+ const wanted=new Set(matches),oldScroll=eventList.scrollTop,focused=D.activeElement;
+ // New entries can shift the first visible retained row by more than one row.
+ const reading=eventList.getBoundingClientRect().top;
+ const retainedRows=new Set(matches.map(event=>eventRows.get(event)));
+ const anchor=!resetScroll&&(oldScroll||eventList.contains(focused))&&
+  [...eventList.children].find(row=>retainedRows.has(row)&&row.getBoundingClientRect().bottom>reading);
+ const anchorTop=anchor&&anchor.getBoundingClientRect().top;
+ for(const [event,row] of eventRows){
+  if(!wanted.has(event)){row.remove();eventRows.delete(event);}
+ }
+ emptyEvents.remove();
+ let next=eventList.firstChild;
+ for(const event of matches){
+  let row=eventRows.get(event);
+  if(!row){row=makeEventRow(event);eventRows.set(event,row);}
+  if(row===next)next=row.nextSibling;
+  else eventList.insertBefore(row,next);
+ }
+ if(!matches.length)eventList.append(emptyEvents);
+ if(focused.closest?.(".event")&&!focused.isConnected)eventList.focus({preventScroll:true});
+ eventList.scrollTop=resetScroll?0:anchor?eventList.scrollTop+anchor.getBoundingClientRect().top-anchorTop:oldScroll;
+}
+function updateEvents(){
+ const year=yearOfDay(world.day);
+ while(eventYears<year){
+  eventYears++;
+  for(const select of [eventFrom,eventTo])select.add(new Option("Ano "+fmt(eventYears),eventYears));
+ }
+ for(const town of world.towns){
+  if(eventTownIds.has(town.id))continue;
+  eventTownIds.add(town.id);eventTown.add(new Option(town.name,town.id));
+ }
+ if(retainedEvents?.length===world.events.length&&world.events.every((event,i)=>retainedEvents[i]===event))return;
+ retainedEvents=[...world.events];
+ const days=retainedEvents.map(event=>event.day);
+ $("eventBounds").textContent=retainedEvents.length?
+  "Registros retidos: "+dateLabel(Math.min(...days))+" a "+dateLabel(Math.max(...days))+".":"Nenhum registro retido.";
+ renderEvents();
+}
+function clearEventFilters(){
+ for(const select of eventFilters)select.value="";
+ renderEvents(true);
+}
+function resetEvents(){
+ retainedEvents=null;eventYears=0;eventTownIds.clear();
+ for(const select of [eventFrom,eventTo,eventTown])select.length=1;
+ $("eventBounds").textContent="Nenhum registro retido.";
+ clearEventFilters();
+}
+function openEventHistory(event){
+ const town=eventTownFor(event,eventTown.value?Number(eventTown.value):null);
+ selectTown(world.towns.some(t=>t.id===town)?town:null);
+ const year=yearOfDay(event.day);
+ showYears(year,year,event.day);
+ $("eventHistory").focus();
+}
 // Keep keyboard focus, expanded history and scroll through live daily refreshes.
 function replacePanel(host,html,reset=false){
  if(host.innerHTML===html)return;
@@ -279,8 +383,7 @@ function updateInquiry(force=false){
   content+='<button class="btn subtle locate-town" data-locate="'+s.id+'" data-focus="locate">Localizar no mapa</button><h3>Evidências do arquivo</h3>';
   content+=rows.length?rows.map((row,i)=>'<details class="archive-evidence" data-year="'+row.year+'"'+(row.year===openYear?' open':'')+'><summary data-focus="year-'+row.year+'">Ano '+fmt(row.year)+' · '+row.status+(row.partial?' · parcial':'')+(!row.verified?' · cobertura desconhecida':'')+'</summary><p>'+esc(A.describe(s,row))+'</p></details>').join(""):'<p class="muted">Histórico indisponível: não há observações registradas para este povoado.</p>';
   content+='<p class="muted">Anos ausentes estão indisponíveis. Dias críticos indicam menos de duas unidades de alimento por morador ao fim do dia; não são uma contagem de mortes.</p>';
-  const events=world.events.filter(e=>Array.isArray(e.townIds)&&e.townIds.includes(s.id));
-  content+='<h3>Crônica do povoado</h3><p class="muted">Até 45 eventos atribuídos a este povoado entre os 180 registros mais recentes do mundo. Eventos antigos sem identificação permanecem na crônica global.</p><div class="local-events">'+(events.length?eventMarkup(events):'<p class="muted">Nenhum evento atribuído disponível nos registros conservados.</p>')+'</div>';
+  content+='<h3>Crônica do povoado</h3><button class="btn subtle" data-chronicle="'+s.id+'" data-focus="chronicle">Abrir crônica do povoado</button>';
  }
  replacePanel(host,content,force);
  if(s&&yearChanged){const el=host.querySelector('details[data-year="'+year+'"]');if(el)el.open=true;}
@@ -331,20 +434,19 @@ function updateInspector(force=false){
  else{$("inspectTitle").textContent="Assentamentos";$("backBtn").hidden=true;content=townList()+(world.towns.some(s=>s.pop)?"":'<p class="muted">Nenhuma comunidade ativa. Os povoados registrados continuam consultáveis.</p>');}
  replacePanel(host,content,force);
 }
-const yearOfDay=day=>Math.floor((day-1)/360)+1;
 function interval(){
  if(period.to!==null)return {from:period.from,to:period.to};
  return {from:period.span?Math.max(1,world.day-period.span+1):1,to:world.day};
 }
 const analysisYear=()=>yearOfDay(period.cursor??interval().to);
 function setPeriod(change){
- period={...period,...change};
+ period={...period,eventDay:null,...change};
  $("span").value=period.to!==null&&period.custom?"custom":String(period.span);
  chart();updateInquiry();
 }
-const present=()=>({from:null,to:null,cursor:null,custom:false});
-function showYears(first,last){
- setPeriod({from:(first-1)*360+1,to:last*360,cursor:null,custom:true});
+const present=()=>({from:null,to:null,cursor:null,eventDay:null,custom:false});
+function showYears(first,last,eventDay=null){
+ setPeriod({from:(first-1)*360+1,to:last*360,cursor:eventDay,eventDay,custom:true});
 }
 function moveWindow(direction){
  const {from,to}=interval(),length=to-from;
@@ -360,15 +462,13 @@ function setCursor(index){
 function cursorFromPointer(e){
  if(!chartScale||!chartPoints.length)return;
  const day=chartScale.day(e.clientX-$("history").getBoundingClientRect().left);
- let best=0;chartPoints.forEach((p,i)=>{if(Math.abs(p.day-day)<Math.abs(chartPoints[best].day-day))best=i;});
- setCursor(best);
+ setCursor(nearestPoint(chartPoints,day));
 }
 function drawHistory(){
  const {from,to}=interval(),town=world.towns.find(t=>t.id===selectedTown);
  const all=A.series(world,town?town.id:null);
  chartPoints=all.filter(p=>p.day>=from&&p.day<=to);
- let index=chartPoints.length-1;
- if(period.cursor!==null)chartPoints.forEach((p,i)=>{if(Math.abs(p.day-period.cursor)<Math.abs(chartPoints[index].day-period.cursor))index=i;});
+ const index=period.cursor===null?chartPoints.length-1:nearestPoint(chartPoints,period.cursor);
  const point=chartPoints[index],slider=$("cursor");
  slider.max=String(Math.max(0,index<0?0:chartPoints.length-1));slider.value=String(Math.max(0,index));slider.disabled=index<0;
  const collected=all.length?all[0].day:null;
@@ -376,6 +476,19 @@ function drawHistory(){
   dateLabel(point.day)+": "+fmt(point.pop)+" habitantes"+(point.kind==="annual"?" (resumo anual"+(point.partial?", ano parcial":"")+")":"");
  if(point&&collected>from)text+=". Coleta a partir de "+dateLabel(collected)+".";
  if($("readout").textContent!==text){$("readout").textContent=text;slider.setAttribute("aria-valuetext",text);}
+ const note=$("eventHistory");
+ let eventText="";
+ if(period.eventDay!=null){
+  eventText="Evento em "+dateLabel(period.eventDay)+". ";
+  if(point){
+   let resolution="observação pontual";
+   if(point.kind==="annual")resolution=point.partial?"resumo anual parcial":"resumo anual";
+   else if(point.day%5===0&&world.history.some(sample=>sample.day===point.day))resolution="amostra de 5 em 5 dias";
+   eventText+=(point.day===period.eventDay?"Observação na data do evento":"Observação mais próxima em "+dateLabel(point.day))+" ("+resolution+").";
+  }else eventText+="Sem observações no ano do evento.";
+ }
+ if(note.textContent!==eventText)note.textContent=eventText;
+ note.hidden=!eventText;
  // A chosen window can reach past today: say where the observations stop.
  const ahead=to>world.day&&chartPoints.length>0;
  $("windowNote").hidden=!ahead;
@@ -507,6 +620,7 @@ function selectTown(id,{center=false,focus=false}={}){
  const town=world.towns.find(t=>t.id===id);
  if(id!==null&&!town)return false;
  selectedTown=id;selectedPerson=null;
+ if(period.eventDay!=null)period={...period,eventDay:null};
  if(center&&town){pan.x=(W/2-town.x-.5)*view.scale;pan.y=(H/2-town.y-.5)*view.scale;updateView();}
  updateInspector(true);updateInquiry(true);chart();draw(performance.now());
  $("selectionStatus").textContent=town?town.name+" selecionado. "+(town.pop?fmt(town.pop)+" habitantes.":"Povoado desabitado."):"Visão geral de todos os povoados.";
@@ -531,10 +645,24 @@ D.querySelectorAll(".speed").forEach(b=>b.onclick=()=>{if(yearAdvance)return;spe
 D.querySelectorAll(".layer").forEach(b=>b.onclick=()=>{layer=b.dataset.layer;D.querySelectorAll(".layer").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b));});$("legend").innerHTML=layer==="food"?'<span><i class="swatch" style="background:#a37b4c"></i>Escasso</span><span><i class="swatch" style="background:#d3bc5b"></i>Moderado</span><span><i class="swatch" style="background:#57d39a"></i>Abundante</span>':layer==="territory"?'<span><i class="swatch settlement"></i>Área de influência</span><span><i class="swatch people"></i>Habitante</span>':'<span><i class="swatch ocean"></i>Água</span><span><i class="swatch grass"></i>Planície</span><span><i class="swatch forest"></i>Floresta</span><span><i class="swatch mountain"></i>Montanha</span><span><i class="swatch people"></i>Habitante</span>';draw(performance.now());});
 $("inspectBody").onclick=e=>{let b=e.target.closest("[data-town],[data-person]");if(!b)return;if(b.dataset.town){selectTown(+b.dataset.town,{center:true,focus:true});}else if(b.dataset.person&&world.people.some(p=>p.id===+b.dataset.person&&p.town===selectedTown)){selectedPerson=+b.dataset.person;updateInspector(true);$("inspectTitle").focus({preventScroll:true});}};
 $("findings").onclick=e=>{
- const b=e.target.closest("[data-town],[data-locate]");if(!b)return;
+ const b=e.target.closest("[data-town],[data-locate],[data-chronicle]");if(!b)return;
  if(b.dataset.town)selectTown(+b.dataset.town,{center:true,focus:true});
+ else if(b.dataset.chronicle){
+  clearEventFilters();
+  eventTown.value=b.dataset.chronicle;
+  renderEvents(true);
+  eventTown.focus();
+ }
  else if(selectTown(+b.dataset.locate,{center:true})) {canvas.scrollIntoView({block:"center"});canvas.focus({preventScroll:true});}
 };
+for(const select of eventFilters)select.onchange=()=>{
+ if(eventFrom.value&&eventTo.value&&Number(eventFrom.value)>Number(eventTo.value)){
+  if(select===eventFrom)eventTo.value=eventFrom.value;
+  else eventFrom.value=eventTo.value;
+ }
+ renderEvents(true);
+};
+$("clearEvents").onclick=clearEventFilters;
 $("allTowns").onclick=()=>selectTown(null,{focus:true});
 $("openArchive").onclick=openArchive;
 $("closeArchive").onclick=()=>$("archive").close();
@@ -575,9 +703,9 @@ $("helpBtn").onclick=()=>$("helpDialog").showModal();$("closeHelp").onclick=$("d
 let wasRunning=true;$("newBtn").onclick=()=>{if(yearAdvance)return;wasRunning=running;setRunning(false);$("seed").value=world.seed==="Eden-01"?"Eden-02":"Mundo-"+Math.floor(Math.random()*90000+10000);$("newDialog").showModal();};
 $("randomSeed").onclick=()=>$("seed").value="Mundo-"+Math.random().toString(36).slice(2,9).toUpperCase();$("closeNew").onclick=e=>{e.preventDefault();$("newDialog").close();};$("cancelNew").onclick=()=>$("newDialog").close();
 $("newDialog").addEventListener("close",()=>setRunning(wasRunning));
-$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);period={...period,...present()};yearOptions=0;$("span").value=String(period.span);selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();lastEventKey="";lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
+$("newForm").addEventListener("submit",e=>{e.preventDefault();if(yearAdvance)return;const seed=$("seed").value.trim();if(!seed)return;world=T.create(seed);A.record(world);period={...period,...present()};yearOptions=0;$("span").value=String(period.span);selectedTown=null;selectedPerson=null;zoom=1;pan={x:0,y:0};accum=0;lastTick=performance.now();$("yearFeedback").hidden=true;paintBase();updateView();resetEvents();lastInspector="";lastInquiry="";$("selectionStatus").textContent="";update();draw(performance.now());save();wasRunning=true;$("newDialog").close();});
 $("exportBtn").onclick=()=>{update();const data=Persistence.exportData(world);let blob=new Blob([data.json],{type:"application/json"}),url=URL.createObjectURL(blob),a=D.createElement("a");a.href=url;a.download=data.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-window.addEventListener("beforeunload",save);window.addEventListener("pagehide",save);window.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","BUTTON"].includes(D.activeElement?.tagName)&&!D.querySelector("dialog[open]")){e.preventDefault();setRunning(!running);}});
+window.addEventListener("beforeunload",save);window.addEventListener("pagehide",save);window.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","BUTTON","SELECT"].includes(D.activeElement?.tagName)&&!eventList.contains(D.activeElement)&&!D.querySelector("dialog[open]")){e.preventDefault();setRunning(!running);}});
 new ResizeObserver(()=>{resize();chart();}).observe(area);paintBase();resize();update();setRunning(true);
 if(loaded.status==="new")save();
 else showSaveStatus(loaded.status==="restored"?"Mundo restaurado deste navegador":loaded.status==="unavailable"?"Armazenamento indisponível neste navegador. Exporte os dados para conservar o mundo.":"O novo mundo ainda não foi salvo.");
