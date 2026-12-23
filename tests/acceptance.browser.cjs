@@ -87,6 +87,77 @@ async function main() {
         if(r?.verified)assert(cells[7].includes(r.coverage.days.toLocaleString("pt-BR")+" dias observados"));
       }
     }
+    const populated=advance(archive.record(sim.create("Eden-01")),109);
+    const vale=advance(archive.record(sim.create("Vale")),5090);
+    const stats=sim.stats(populated);
+    assert(stats.health>90 && stats.births>stats.deaths);
+    assert.equal(sim.stats(vale).pop,0);
+    for(const width of [1366,390]) {
+      const {context,page}=await open({world:populated,width});
+      const activate=locator=>width===390?locator.tap():locator.click();
+      const terrain=page.getByRole("button",{name:"Paisagem",exact:true});
+      const territory=page.getByRole("button",{name:"Entorno dos povoados",exact:true});
+      const food=page.getByRole("button",{name:"Alimentos no terreno",exact:true});
+      const legend=page.locator("#legend");
+      const before=await saved(page);
+      const textFits=()=>{
+        const selectors=".metric,.metric small,.metric strong,.map-head,.layer-controls,#legend";
+        return document.documentElement.scrollWidth===innerWidth &&
+          [...document.querySelectorAll(selectors)].every(el=>el.scrollWidth<=el.clientWidth);
+      };
+      const pressed=async active=>{
+        assert.deepEqual(await page.locator(".layer").evaluateAll(
+          items=>items.map(item=>item.getAttribute("aria-pressed"))),
+          ["terrain","territory","food"].map(layer=>String(layer===active)));
+        assert.equal(await page.locator(".layer.active").getAttribute("data-layer"),active);
+      };
+      await pressed("terrain");
+      await terrain.focus();
+      await page.keyboard.press("Tab");
+      assert(await territory.evaluate(el=>el.matches(":focus-visible")));
+      await page.keyboard.press("Enter");
+      await pressed("territory");
+      assert.match(await legend.textContent(),/Entorno dos povoados · proximidade aos povoados ativos/);
+      assert(await page.evaluate(textFits));
+      await page.keyboard.press("Tab");
+      assert(await food.evaluate(el=>el.matches(":focus-visible")));
+      await page.keyboard.press("Space");
+      await pressed("food");
+      assert.match(await legend.textContent(),/Alimentos no terreno · % da capacidade local de cada célula/);
+      assert.deepEqual(await legend.locator("span").allTextContents(),
+        ["Abaixo de 20%","20–50%","50–75%","75% ou mais"]);
+      assert.deepEqual(await legend.locator(".swatch").evaluateAll(swatches=>swatches.map(el=>getComputedStyle(el).backgroundColor)),
+        ["rgba(167, 80, 44, 0.84)","rgba(230, 179, 65, 0.76)","rgba(137, 181, 97, 0.6)","rgba(61, 230, 181, 0.682)"]);
+      assert(await page.evaluate(textFits));
+      for(const [button,layer] of [[territory,"territory"],[food,"food"],[terrain,"terrain"]]){
+        await activate(button);
+        await pressed(layer);
+      }
+      assert.match(await legend.textContent(),/Água.*Habitante/);
+      assert(await page.getByText("Alimentos em estoque",{exact:true}).isVisible());
+      assert(await page.getByText("Unidades nos povoados ativos",{exact:true}).isVisible());
+      assert.equal(await page.locator("#food").textContent(),stats.food.toLocaleString("pt-BR"));
+      assert.equal(await page.locator("#foodNote").textContent(),
+        (stats.food/stats.pop).toFixed(1).replace(".",",")+" unidades por habitante");
+      assert.equal(await page.locator("#health").textContent(),stats.health+"%");
+      assert.equal(await page.locator("#popChange").textContent(),"+1 desde a fundação (nascimentos − mortes)");
+      assert.doesNotMatch(await page.locator(".metrics").textContent(),/população estável|saúde sob pressão|saúde crítica/);
+      assert(await page.locator("#eventList .event-meta").evaluateAll(rows=>rows.length>0 &&
+        rows.every(row=>getComputedStyle(row).fontSize===getComputedStyle(row.querySelector("time")).fontSize)));
+      assert.deepEqual(await saved(page),before);
+      await context.close();
+
+      const extinct=await open({world:vale,width});
+      assert.equal(await extinct.page.locator("#pop").textContent(),"0");
+      assert.equal(await extinct.page.locator("#food").textContent(),"0");
+      assert.equal(await extinct.page.locator("#foodNote").textContent(),"Por habitante: indisponível");
+      assert.equal(await extinct.page.locator("#health").textContent(),"Indisponível");
+      assert.equal(await extinct.page.locator("#healthNote").textContent(),"Sem habitantes vivos");
+      assert.equal(await extinct.page.locator("#popChange").textContent(),"-48 desde a fundação (nascimentos − mortes)");
+      assert(await extinct.page.evaluate(textFits));
+      await extinct.context.close();
+      report.scenarios.push({scenario:"T06 rótulos e indicadores",width});
+    }
     // T04: real 20-year retention plus a legacy event before collection.
     const chronicle=advance(archive.record(sim.create("Eden-01")),7199);
     const yearOf=day=>Math.ceil(day/360);
