@@ -37,12 +37,17 @@ function indicators(rows) {
     houses:total("houses"), trade:total("trade"), crit:total("crit"),
   };
 }
+const summedCounts = new Set(["towns","world"]);
+function baselineSpread(flows,key) {
+  if (summedCounts.has(key)) return null;
+  return range(flows.map(rows=>indicators(rows)[key]));
+}
 function aggregate(flows) {
   assert.equal(flows.length,10);
   const values = flows.map(indicators);
   return Object.fromEntries(Object.keys(values[0]).map(key => {
     const list = values.map(v => v[key]);
-    return [key, ["towns","world"].includes(key) ? sum(list) : median(list)];
+    return [key, summedCounts.has(key) ? sum(list) : median(list)];
   }));
 }
 function reference(name,key,base) {
@@ -124,7 +129,7 @@ function report(root) {
         if (["T07","T08"].includes(key) && key!==variant) continue;
         if (name==="severa" && ["houses","trade","crit"].includes(key)) continue;
         const baseline=original[key], value=changed[key];
-        const spread=range(left.map(rows=>indicators(rows)[key]));
+        const spread=baselineSpread(left,key);
         const target=key===variant && name!==(variant==="T07"?"normal":"severa") ? null : reference(name,key,baseline);
         comparisons.push({variant,name,key,value,baseline,target,spread,
           neutral11:range(values.slice(0,5).map(v=>v[key])),
@@ -149,4 +154,4 @@ if (require.main===module) {
   const lines=[columns.join("\t"),...result.comparisons.map(row=>columns.map(k=>format(row[k])).join("\t"))];
   fs.writeFileSync(path.join(root,"comparacao.tsv"),lines.join("\n")+"\n");
 }
-module.exports={aggregate,reference,report};
+module.exports={baselineSpread,aggregate,reference,report};

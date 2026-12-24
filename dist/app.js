@@ -584,7 +584,7 @@ function drawHistory(){
  stripEnd.setAttribute("aria-valuetext",dateLabel(Math.min(world.day,to)));
  input.min=String(from);input.max=String(Math.min(to,world.day));
  if(D.activeElement!==input)input.value=point?String(point.day):"";
- const totals=A.totals(world,selectedTown,from,to);
+ const totals=A.totals(world,selectedTown,from,Math.min(to,world.day));
  $("intervalTotals").textContent=totals?
   fmt(totals.born)+" nascimentos · "+fmt(totals.deaths)+" mortes · "+fmt(totals.out)+" saídas · "+fmt(totals.low)+" dias críticos":
   "Totais indisponíveis. Consulte anos completos ou o ano atual desde o início, com cobertura contínua.";

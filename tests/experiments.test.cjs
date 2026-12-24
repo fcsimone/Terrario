@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {recovery,run,weatherSequence,seasonCollector,snapshot,summarize} = require("./climate-baseline.cjs");
 const {rules} = require("./experiments.cjs");
-const {aggregate,reference} = require("./experiments-report.cjs");
+const {aggregate,reference,baselineSpread} = require("./experiments-report.cjs");
 
 test("secas e crises posteriores respeitam as duas janelas e o horizonte", () => {
   const days = Array(7201).fill("stable");
@@ -103,4 +103,14 @@ test("as 18 referências distinguem o limite exato de uma perda além da margem"
     }
   }
   assert.equal(count,18);
+});
+
+test("a dispersão por fluxo exclui as contagens somadas dos dez fluxos", () => {
+  const flows=Array.from({length:10},(_,i)=>Array.from({length:3},()=>
+    ({towns:[100],world:200,occ:10,crit:0,hunger:i})));
+  assert.equal(aggregate(flows).towns,30);
+  assert.equal(aggregate(flows).world,30);
+  assert.equal(baselineSpread(flows,"towns"),null);
+  assert.equal(baselineSpread(flows,"world"),null);
+  assert.deepEqual(baselineSpread(flows,"hunger"),[0,27]);
 });
