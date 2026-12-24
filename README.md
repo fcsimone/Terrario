@@ -73,3 +73,11 @@ node tests/acceptance.browser.cjs
 ```
 
 Os roteiros usam perfis temporários isolados, iniciam e encerram o servidor local e gravam os resultados em [tests/evidence/](tests/evidence/README.md). Validam desktop de 1366 px e viewport de 390 px com toque; o roteiro integrado também confere abertura direta por arquivo local, falhas e evolução de 20 anos. O pacote entregue permanece apenas em `dist/`.
+
+### Histórico e ensaios exploratórios
+
+Use os controles de início e fim para ajustar a janela por dia. Digite um dia absoluto e pressione Enter para consultar a observação mais próxima. Abra **Observações do intervalo** para ler as datas, a população e a resolução em tabela. Os totais exigem anos inteiros ou cobertura contínua desde o início do ano atual. Na ficha, o arquivo mostra estoques de alimento e recuperações observadas após 30 dias consecutivos com moradores e sem dia crítico. A coleta de estoque começa na primeira observação disponível com esta versão.
+
+Os ensaios T07 e T08 são opcionais. Para produzir um relatório em uma pasta de saída nova, execute `node tests/experiments.cjs T07 1 t07-k1.json`. Use `base`, `controle`, `T07` ou `T08` e um fluxo de 1 a 10. O controle e a base devem coincidir byte a byte. A recuperação experimental considera apenas secas com pelo menos um dia crítico durante a seca. As crises posteriores têm registro próprio.
+
+Para comparar os braços, execute `node tests/experiments-report.cjs <pasta>`. A pasta contém `base/`, `T07/` e `T08/`, cada uma com `k1.json` a `k10.json`, e os resumos históricos em `validacao-t07-t08/historico/` (11–60) e `validacao-t07-t08/` (111–160). A saída inclui `comparacao.tsv`, `comparisons.json`, `neutral.json` e `pairs.json`. As metas e margens são referências para decisão humana.

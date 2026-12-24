@@ -9,13 +9,13 @@
 </head>
 <body>
 <header class="header">
- <div class="brand"><div class="brandmark" aria-hidden="true"><i></i><i></i><i></i></div><div><span class="brandname">terrário<span>.</span></span><small>OBSERVATÓRIO DE CIVILIZAÇÕES</small></div></div>
+ <div class="brand"><div class="brandmark" aria-hidden="true"><i></i><i></i><i></i></div><div><h1 class="brandname">terrário<span>.</span></h1><small>OBSERVATÓRIO DE CIVILIZAÇÕES</small></div></div>
  <div class="world-id"><span class="world-dot"></span><div><span class="eyebrow">MUNDO ATUAL</span><strong id="worldName">Eden-01</strong></div></div>
  <div class="header-actions"><button id="helpBtn" class="icon-button" title="Sobre a simulação" aria-label="Sobre a simulação">?</button><button id="newBtn" class="btn subtle"><span>＋</span> Novo mundo</button></div>
 </header>
 <main>
  <section class="topline">
-   <div><span class="eyebrow green">MUNDO VIVO</span><h1><span id="headline">O começo de tudo</span></h1><p>Selecione um povoado para investigar sua história.</p></div>
+   <a class="text-btn" href="#historyTitle">Consultar histórico</a>
    <div class="timeline"><div class="time-date"><span class="eyebrow">CALENDÁRIO</span><strong id="date">Ano 1 · dia 1</strong><small id="season">Primavera · Temperado</small></div><div class="clock-icon" id="seasonIcon" aria-hidden="true">✳</div></div>
  </section>
  <section class="metrics" aria-label="Indicadores do mundo">
@@ -48,6 +48,32 @@
     </div>
     <div class="year-feedback" id="yearFeedback" hidden><progress id="yearProgress" max="360" value="0" aria-label="Dias do avanço anual calculados"></progress><span id="yearStatus" role="status" aria-live="polite" aria-atomic="true"></span></div>
  </div>
+   <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2 id="historyTitle" tabindex="-1">História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div>
+     <div class="chart-controls" role="group" aria-label="Intervalo do gráfico">
+       <label for="span">Intervalo</label><select id="span"><option value="360">1 ano</option><option value="1800" selected>5 anos</option><option value="7200">20 anos</option><option value="0">Tudo</option><option value="custom" disabled>Anos escolhidos</option></select>
+       <label for="fromYear">De</label><select id="fromYear"></select><label for="toYear">até</label><select id="toYear"></select>
+       <button class="step-btn" id="windowBack" aria-label="Mover intervalo para o passado">◀</button><button class="step-btn" id="windowForward" aria-label="Mover intervalo para o presente">▶</button>
+       <button class="step-btn" id="toPresent">Voltar ao presente</button>
+     </div>
+     <div class="chart-controls">
+       <label for="dayInput">Dia absoluto</label><input type="number" id="dayInput" step="1" required>
+       <button class="step-btn" id="findDay">Consultar</button>
+       <span id="dayNotice" role="status"></span>
+     </div>
+     <div class="chart-controls" id="timeStrip" role="group" aria-label="Extensão disponível">
+       <label for="stripStart">Início</label><input type="range" id="stripStart" min="1" step="1">
+       <label for="stripEnd">Fim</label><input type="range" id="stripEnd" min="1" step="1">
+     </div>
+     <canvas id="history" height="155" aria-label="Gráfico da população. Use o controle abaixo para consultar datas."></canvas>
+     <div class="chart-cursor"><input type="range" id="cursor" min="0" max="0" step="1" value="0" aria-label="Data consultada no gráfico"><p id="readout"></p><p id="eventHistory" tabindex="-1" hidden></p><p id="windowNote" hidden></p></div>
+     <div class="history-footer"><span><i class="chart-key"></i> <span id="chartSeries">População total</span> · linha tracejada: resumo anual</span><span id="historyRange">Dia 1 – 1</span></div>
+     <p id="intervalTotals" class="muted"></p>
+     <details id="historyDetails"><summary>Observações do intervalo</summary>
+       <div class="series-scroll" tabindex="0" role="region" aria-label="Observações da população">
+         <table><thead><tr><th>Data</th><th>Habitantes</th><th>Resolução</th></tr></thead><tbody id="seriesRows"></tbody></table>
+       </div>
+     </details>
+   </section>
  <aside class="side">
    <section class="panel inquiry">
     <div class="panel-head"><div><span class="eyebrow green">INVESTIGAÇÃO</span><h2 id="focusName" tabindex="-1">Povoados</h2></div><button id="allTowns" class="text-btn" hidden>Todos</button></div>
@@ -73,16 +99,6 @@
  </aside>
  </section>
  <section class="bottom-grid">
-   <section class="panel history-panel"><div class="panel-head"><div><span class="eyebrow">EVOLUÇÃO</span><h2 id="historyTitle">História demográfica</h2></div><span id="chartTotal" class="muted">48 habitantes</span></div>
-     <div class="chart-controls" role="group" aria-label="Intervalo do gráfico">
-       <label for="span">Intervalo</label><select id="span"><option value="360">1 ano</option><option value="1800" selected>5 anos</option><option value="7200">20 anos</option><option value="0">Tudo</option><option value="custom" disabled>Anos escolhidos</option></select>
-       <label for="fromYear">De</label><select id="fromYear"></select><label for="toYear">até</label><select id="toYear"></select>
-       <button class="step-btn" id="windowBack" aria-label="Mover intervalo para o passado">◀</button><button class="step-btn" id="windowForward" aria-label="Mover intervalo para o presente">▶</button>
-       <button class="step-btn" id="toPresent">Voltar ao presente</button>
-     </div>
-     <canvas id="history" height="155" aria-label="Gráfico da população. Use o controle abaixo para consultar datas."></canvas>
-     <div class="chart-cursor"><input type="range" id="cursor" min="0" max="0" step="1" value="0" aria-label="Data consultada no gráfico"><p id="readout"></p><p id="eventHistory" tabindex="-1" hidden></p><p id="windowNote" hidden></p></div>
-     <div class="history-footer"><span><i class="chart-key"></i> <span id="chartSeries">População total</span> · linha tracejada: resumo anual</span><span id="historyRange">Dia 1 – 1</span></div></section>
    <section class="panel world-panel"><div class="panel-head"><div><span class="eyebrow">ESTATÍSTICAS</span><h2>Ciclos da vida</h2></div></div><div class="life-stats"><div><span>Nascimentos</span><strong class="green" id="births">0</strong></div><div><span>Mortes</span><strong class="red" id="deaths">0</strong></div><div><span>Migrações</span><strong id="migrations">0</strong></div><div><span>Madeira</span><strong id="wood">0</strong></div></div><div class="save-row"><span id="saveStatus"><i class="live-dot"></i> Salvo neste navegador</span><button class="text-btn" id="exportBtn">Exportar dados</button></div></section>
  </section>
  <footer>Terrário <span>—</span> Um experimento de vida emergente. <span class="footer-right">As regras são simples. As histórias, não.</span></footer>

@@ -67,7 +67,7 @@ test("dia 360 fecha o saldo e dia 361 abre outro ano com a população anterior"
   assert.equal(w.day, 360);
   assert.equal(first.coverage.days, 360);
   assert.equal(first.coverage.complete, true);
-  assert.equal(first.status, "em andamento");
+  assert.equal(first.status, "concluído");
   const end = first.end, births = w.towns[0].births;
   advance(w, 1);
   const next = archive.get(w, 1, 2);
@@ -342,4 +342,27 @@ test("truncar o ano seguinte não muda o fechamento completo, e o zero de uma ex
   while (vale.day < 9000) { sim.step(vale); archive.record(vale); }
   const zero = archive.series(vale).find(p => p.day === 5091);
   assert.deepEqual([zero.pop, zero.partial ?? false], [0, false]);
+});
+
+test("estoque e recuperação respeitam a cobertura e a retomada de saves anteriores", () => {
+  const w=sim.create();
+  const town=w.towns[0];
+  town.food=0;
+  archive.record(w);
+  town.food=town.pop*2;
+  for(let day=2;day<=31;day++) {
+    w.day=day;
+    archive.record(w);
+  }
+  const row=archive.get(w,town.id,1);
+  assert.equal(row.stock.initial,0);
+  assert.deepEqual(row.stock.recoveries,[{critical:1,recovered:31}]);
+  assert.equal(archive.totals(w,town.id,1,31).low,1);
+  delete town.years[0].stock;
+  w.day=32;
+  archive.record(w);
+  assert.equal(archive.get(w,town.id,1).stock.first,32);
+  w.day=34;
+  archive.record(w);
+  assert.equal(archive.totals(w,town.id,1,34),null);
 });

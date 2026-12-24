@@ -54,12 +54,14 @@ test("o protocolo fixa 20 anos de clima e mantém os sorteios climáticos", () =
 
 test("recuperação conta 30 dias consecutivos e distingue extinção e horizonte", () => {
   const stable = Array(151).fill("stable", 91);
-  assert.deepEqual(recovery(stable, 30)[0], {start:91, end:120, status:"recuperado", days:30});
+  assert.equal(recovery(stable, 30)[0].status, "sem crise");
+  stable[120] = "critical";
+  assert.equal(recovery(stable, 30)[0].days, 30);
   stable[121] = "critical";
   stable[151] = "stable";
   assert.equal(recovery(stable, 30)[0].days, 31);
   assert.equal(recovery(stable.slice(0, 140), 30)[0].status, "extinto");
 
   const lastPeriod = Array(7201).fill("critical", 19 * 360 + 91);
-  assert.equal(recovery(lastPeriod, 90)[0].status, "não recuperado");
+  assert.equal(recovery(lastPeriod, 90).at(-1).status, "não recuperado");
 });

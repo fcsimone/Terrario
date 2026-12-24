@@ -39,15 +39,18 @@ function seasonCollector() {
     if (!entries.has(id)) entries.set(id, {
       personDays: Object.fromEntries(tasks.map(task => [task, 0])),
       flows: Object.fromEntries(flowKeys.map(key => [key, 0])),
-      housesCompleted: 0,
+      housesCompleted: 0, arrivals: 0, transfers: [],
       occupiedDays: 0,
       criticalDays: 0,
     });
     return entries.get(id);
   }
-  function observe(id, metric, value) {
+  function observe(id, metric, value, destination) {
     const target = entry(id);
-    if (metric === "task") {
+    if (metric === "foundation") {
+      target.transfers.push({origin:id, destination, count:value});
+      entry(destination).arrivals += value;
+    } else if (metric === "task") {
       assert(Object.hasOwn(target.personDays, value), value);
       target.personDays[value]++;
     } else if (metric === "housesCompleted") {
@@ -71,9 +74,15 @@ function summarize(id, initial, final, activity) {
     assert(Math.abs(final[resource] - expected) <= 1e-8 * Math.max(1, initial[resource], final[resource]),
       `Povoado ${id}: saldo de ${resource}, esperado ${expected}, observado ${final[resource]}`);
   }
-  if (!occupiedDays && !initial.population) return null;
+  const deaths = Object.values(final.deaths).reduce((a,b) => a+b,0) -
+    Object.values(initial.deaths).reduce((a,b) => a+b,0);
+  const departures = final.departures - initial.departures;
+  assert.equal(departures, activity.transfers.reduce((sum,t) => sum+t.count,0));
+  assert.equal(final.population, initial.population + final.births - initial.births +
+    activity.arrivals - departures - deaths, "Saldo populacional de " + id);
+  if (!occupiedDays && !initial.population && !activity.arrivals) return null;
   return {
-    initialPopulation: initial.population, finalPopulation: final.population,
+    arrivals:activity.arrivals, initialPopulation: initial.population, finalPopulation: final.population,
     births: final.births - initial.births, departures: final.departures - initial.departures,
     deaths: Object.fromEntries(Object.keys(final.deaths).map(cause => [cause, final.deaths[cause] - initial.deaths[cause]])),
     housesCompleted: activity.housesCompleted, trades: final.trades - initial.trades,
@@ -87,7 +96,18 @@ function recovery(statusByDay, duration) {
   const periods = [];
   for (let start = 91; duration && start <= horizon; start += yearDays) {
     const end = start + duration - 1;
-    if (!statusByDay.slice(start, end + 1).some(Boolean)) continue;
+    const window = statusByDay.slice(start, end + 1);
+    if (!window.some(Boolean)) {
+      periods.push({start, end, status:"sem exposição"});
+      continue;
+    }
+    if (!window.includes("critical")) {
+      const next = Math.min(start + yearDays, horizon + 1);
+      const offset = statusByDay.slice(end + 1, next).indexOf("critical");
+      periods.push(offset < 0 ? {start, end, status:"sem crise"} :
+        {start, end, status:"crise posterior", firstCritical:end + 1 + offset});
+      continue;
+    }
     let streak = 0, status = "não recuperado", days = null;
     for (let day = end; day <= horizon; day++) {
       const state = statusByDay[day];
@@ -104,15 +124,18 @@ function recovery(statusByDay, duration) {
         break;
       }
     }
-    periods.push({start, end, status, days});
+    periods.push({start, end, status, days, firstCritical:start + window.indexOf("critical")});
   }
   return periods;
 }
 
 const digest = data => createHash("sha256").update(data).digest("hex");
 
-function run(seed, weatherByDay, duration) {
+function run(seed, weatherByDay, duration, {k=0, experiment}={}) {
   const world = sim.create(seed);
+  world.rng = (world.rng ^ Math.imul(k, 0x9e3779b1)) >>> 0;
+  const initialRng = world.rng;
+  const foundations = [];
   const statusByTown = new Map();
   const seasons = [], checkpoints = [];
   for (let first = 1; first <= horizon; first += seasonDays) {
@@ -120,7 +143,10 @@ function run(seed, weatherByDay, duration) {
     const initial = new Map(world.towns.map(town => [town.id, snapshot(town)]));
     const {entry, observe} = seasonCollector();
     for (let day = first; day <= last; day++) {
-      if (day > 1 && world.people.length) sim.step(world, {weatherByDay, observe});
+      if (day > 1 && world.people.length) sim.step(world, {weatherByDay, experiment, observe(id, metric, value, destination) {
+        observe(id, metric, value, destination);
+        if (metric === "foundation") foundations.push({day, origin:id, destination, count:value});
+      }});
       for (const town of world.towns) {
         if (!town.pop) continue;
         const activity = entry(town.id);
@@ -140,7 +166,7 @@ function run(seed, weatherByDay, duration) {
   const towns = world.towns.map(town => {
     const statuses = statusByTown.get(town.id) ?? [];
     return {
-      id: town.id, name: town.name, founded: town.founded, finalPopulation: town.pop,
+      id: town.id, origin:town.origin, name: town.name, founded: town.founded, finalPopulation: town.pop,
       extinctionDay: town.pop ? null : statuses.length,
       droughts: recovery(statuses, duration),
     };
@@ -154,7 +180,7 @@ function run(seed, weatherByDay, duration) {
       }),
     }));
   }
-  return {seed, extinctionDay: world.people.length ? null : world.day, towns, seasons, checkpoints};
+  return {seed, k, initialRng, foundations, extinctionDay: world.people.length ? null : world.day, towns, seasons, checkpoints};
 }
 
 function report() {
@@ -180,4 +206,4 @@ function report() {
 
 if (require.main === module) console.log(JSON.stringify(report()));
 
-module.exports = {run, recovery, weatherSequence};
+module.exports = {run, recovery, weatherSequence, seeds, scenarios, seasonCollector, summarize, snapshot};

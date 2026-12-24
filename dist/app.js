@@ -451,9 +451,8 @@ function showLedger(show){
 }
 function renderArchive(){
  const year=archiveYear(),rows=A.byYear(world,year),byTown=new Map(rows.map(r=>[r.townId,r]));
- const currentYear=Math.floor((world.day-1)/360)+1;
  const known=A.years(world);
- $("archiveSummary").textContent=!rows.length&&known.length?"Não há registros para o ano "+fmt(year)+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(year===currentYear?"em andamento":"concluído")+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
+ $("archiveSummary").textContent=!rows.length&&known.length?"Não há registros para o ano "+fmt(year)+". Anos com dados: "+known.map(fmt).join(", ")+".":rows.length?"Ano "+fmt(year)+" · "+(A.yearStatus(world.day,year))+" · "+fmt(rows.length)+" povoados com registros. Cobertura indicada em cada linha.":"Nenhuma observação disponível para este período.";
  renderComparison();
  if(!rows.length){
   $("ledger").innerHTML='<tr><td colspan="9" class="archive-empty">Ainda não há registros anuais disponíveis para comparar.</td></tr>';
@@ -480,7 +479,7 @@ function openArchive(){
  const recorded=new Set(A.years(world));
  const years=world.towns.length?Array.from({length:currentYear},(_,i)=>currentYear-i):[];
  list.innerHTML=years.length?years.map(year=>{
-  const status=recorded.has(year)?(year===currentYear?"em andamento":"concluído"):"sem dados";
+  const status=recorded.has(year)?(A.yearStatus(world.day,year)):"sem dados";
   return '<option value="'+year+'">Ano '+fmt(year)+' · '+status+'</option>';
  }).join(""):'<option value="">Sem períodos disponíveis</option>';
  list.disabled=!years.length;list.value=years.length?String(wanted):"";
@@ -527,6 +526,7 @@ function interval(){
 const analysisYear=()=>yearOfDay(period.cursor??interval().to);
 function setPeriod(change){
  period={...period,eventDay:null,...change};
+ $("dayNotice").textContent="";
  $("span").value=period.to!==null&&period.custom?"custom":String(period.span);
  chart();updateInquiry();
 }
@@ -576,6 +576,19 @@ function drawHistory(){
  if(note.textContent!==eventText)note.textContent=eventText;
  note.hidden=!eventText;
  // A chosen window can reach past today: say where the observations stop.
+ const input=$("dayInput");
+ const stripStart=$("stripStart"),stripEnd=$("stripEnd");
+ stripStart.max=stripEnd.max=String(world.day);
+ stripStart.value=String(from);stripEnd.value=String(Math.min(world.day,to));
+ stripStart.setAttribute("aria-valuetext",dateLabel(from));
+ stripEnd.setAttribute("aria-valuetext",dateLabel(Math.min(world.day,to)));
+ input.min=String(from);input.max=String(Math.min(to,world.day));
+ if(D.activeElement!==input)input.value=point?String(point.day):"";
+ const totals=A.totals(world,selectedTown,from,Math.min(to,world.day));
+ $("intervalTotals").textContent=totals?
+  fmt(totals.born)+" nascimentos · "+fmt(totals.deaths)+" mortes · "+fmt(totals.out)+" saídas · "+fmt(totals.low)+" dias críticos":
+  "Totais indisponíveis. Consulte anos completos ou o ano atual desde o início, com cobertura contínua.";
+ if($("historyDetails").open)renderSeries();
  const ahead=to>world.day&&chartPoints.length>0;
  $("windowNote").hidden=!ahead;
  $("windowNote").textContent=ahead?"Última observação: "+dateLabel(world.day)+". A janela selecionada termina em "+dateLabel(to)+".":"";
@@ -622,6 +635,24 @@ function drawHistory(){
   g.beginPath();g.arc(x(point.day),y(point.pop),3.5,0,Math.PI*2);g.fill();
  }
 }
+function renderSeries(){
+ const html=chartPoints.map(p=>'<tr><td>'+dateLabel(p.day)+'</td><td>'+fmt(p.pop)+'</td><td>'+
+  (p.gap?"Após lacuna · ":"")+(p.kind==="annual"?(p.partial?"Ano parcial":"Anual"):"Detalhada")+'</td></tr>').join("");
+ const rows=$("seriesRows");
+ if(rows.innerHTML!==html)rows.innerHTML=html;
+}
+$("historyDetails").ontoggle=()=>{if($("historyDetails").open)renderSeries();};
+$("findDay").onclick=()=>{
+ const input=$("dayInput"),day=Number(input.value);
+ if(!Number.isInteger(day)||day<Number(input.min)||day>Number(input.max)||!chartPoints.length){
+  $("dayNotice").textContent="Escolha um dia do intervalo com observações disponíveis.";
+  return;
+ }
+ const index=nearestPoint(chartPoints,day);
+ setCursor(index);
+ $("dayNotice").textContent=chartPoints[index].day===day?"":dateLabel(day)+" · observação mais próxima em "+dateLabel(chartPoints[index].day);
+};
+$("dayInput").onkeydown=e=>{if(e.key==="Enter")$("findDay").click();};
 function chart(){
  drawHistory();
  const data=world.history.slice(-120);if(!data.length)return;
@@ -805,6 +836,14 @@ $("toggleLedger").onclick=()=>{
 $("span").onchange=()=>setPeriod({...present(),span:Number($("span").value)});
 $("fromYear").onchange=()=>{const first=Number($("fromYear").value);showYears(first,Math.max(first,Number($("toYear").value)));};
 $("toYear").onchange=()=>{const last=Number($("toYear").value);showYears(Math.min(last,Number($("fromYear").value)),last);};
+$("stripStart").oninput=()=>{
+ const from=Number($("stripStart").value);
+ setPeriod({from,to:Math.max(from,Number($("stripEnd").value)),cursor:null,custom:true});
+};
+$("stripEnd").oninput=()=>{
+ const to=Number($("stripEnd").value);
+ setPeriod({from:Math.min(to,Number($("stripStart").value)),to,cursor:null,custom:true});
+};
 $("windowBack").onclick=()=>moveWindow(-1);
 $("windowForward").onclick=()=>moveWindow(1);
 $("toPresent").onclick=()=>setPeriod(present());

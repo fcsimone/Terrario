@@ -53,6 +53,28 @@ async function main() {
       return {context,page};
     }
     const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORE);
+    for (const width of [390, 1366]) {
+      const {context,page} = await open(archive.record(sim.create()), width);
+      for (let day = 0; day < 10; day++) await page.locator("#stepBtn").click();
+      const totals = page.locator("#intervalTotals");
+      const expected = await totals.textContent();
+      assert.doesNotMatch(expected, /indisponíveis/);
+      await page.locator(".event-chart").first().click();
+      assert.equal(await totals.textContent(), expected);
+      await page.locator("#yearBtn").click();
+      await page.waitForFunction(() => !document.getElementById("yearBtn").disabled);
+      const history = await saved(page);
+      for (const first of [1, 2]) {
+        await page.locator("#fromYear").selectOption(String(first));
+        await page.locator("#toYear").selectOption("2");
+        const current = archive.totals(history, null, (first - 1) * 360 + 1, history.day);
+        assert.equal(await totals.textContent(),
+          current.born + " nascimentos · " + current.deaths + " mortes · " +
+          current.out + " saídas · " + current.low + " dias críticos");
+      }
+      report.scenarios.push({width, currentYearTotals:true});
+      await context.close();
+    }
     for (const start of [1, 150]) {
       const initial = advance(archive.record(sim.create()), start - 1);
       const expected = advance(clone(initial), 360);
