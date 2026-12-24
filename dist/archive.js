@@ -3,6 +3,7 @@ const Archive = (() => {
   "use strict";
   const VERSION = 1, YEAR = 360;
   const yearOf = day => 1 + Math.floor((day - 1) / YEAR);
+  const yearStatus = (day, year) => day < year * YEAR ? "em andamento" : "concluído";
   const copy = value => JSON.parse(JSON.stringify(value));
   const fields = ["born", "hunger", "age", "unknown", "out"];
   const current = r => r?.version === VERSION && Array.isArray(r.coverage?.ranges);
@@ -57,7 +58,17 @@ const Archive = (() => {
       coverage.days++;
       r.end = s.pop;
       r.peak = Math.max(r.peak, s.pop);
-      if (s.pop > 0 && s.food < s.pop * 2) r.low++;
+      const critical = s.pop > 0 && s.food < s.pop * 2;
+      if (critical) r.low++;
+      // A legacy row can start receiving stock observations mid-year.
+      r.stock ??= {first:w.day, initial:s.food, recoveries:[]};
+      r.stock.final = s.food;
+      const lastCritical = contiguous ? previous.lastCritical : null;
+      now.lastCritical = critical ? w.day : s.pop ? lastCritical : null;
+      if (now.lastCritical && w.day - now.lastCritical === 30) {
+        r.stock.recoveries.push({critical:now.lastCritical, recovered:w.day});
+        now.lastCritical = null;
+      }
       if (!s.pop) {
         // A town already empty in a legacy save has an unknown extinction day.
         if (contiguous && previous.pop > 0) s.emptyDay = w.day;
@@ -81,7 +92,7 @@ const Archive = (() => {
     r.townId = s.id;
     r.name = s.name;
     r.founded = s.founded;
-    r.status = year === yearOf(w.day) ? "em andamento" : "concluído";
+    r.status = yearStatus(w.day, year);
     r.verified = current(stored);
     r.unknownDeathsBefore = w.archive?.unknownDeathsBefore ?? w.deathCauses.unknown;
     if (r.verified) {
@@ -100,6 +111,31 @@ const Archive = (() => {
       for (const key of [...fields, "low", "peak"]) r[key] = null;
     }
     return r;
+  }
+  function totals(w, townId, from, to) {
+    if (to > w.day || from < 1 || from > to || (from-1)%YEAR || (to%YEAR && to !== w.day)) return null;
+    const result = {born:0, deaths:0, out:0, low:0};
+    const towns = w.towns.filter(s => townId == null || s.id === townId);
+    if (!towns.length) return null;
+    for (const town of towns) {
+      let empty = false;
+      for (let year = yearOf(from); year <= yearOf(to); year++) {
+        const first = (year-1)*YEAR+1, last = Math.min(year*YEAR,to);
+        if (town.founded > last || empty) continue;
+        const row = get(w,town.id,year);
+        if (!row && town.emptyDay < first) continue;
+        if (!row?.verified || row.coverage.ranges.length !== 1 ||
+            row.coverage.first !== Math.max(first,town.founded) ||
+            (row.baseline === "observation" && row.coverage.first !== 1) ||
+            (row.coverage.last !== last && !row.emptyDay)) return null;
+        empty = !!row.emptyDay;
+        result.born += row.born;
+        result.out += row.out;
+        result.low += row.low;
+        result.deaths += row.hunger + row.age + row.unknown;
+      }
+    }
+    return result;
   }
   function byYear(w, year) {
     return w.towns.map(s => get(w, s.id, year)).filter(Boolean);
@@ -121,6 +157,14 @@ const Archive = (() => {
       r.coverage.ranges.map(range => date(range.first) + (range.last === range.first ? "" : " a " + date(range.last))).join("; ") + ")."];
     if (r.baseline === "observation") sentences.push("A coleta começou com a população observada; ocorrências anteriores estão indisponíveis.");
     if (r.partial) sentences.push("Período parcial: dias fora da cobertura não representam zero.");
+    if (r.stock) {
+      sentences.push("Alimentos em estoque desde " + date(r.stock.first) + " até " +
+        date(r.coverage.last) + " · " + fmt(r.stock.initial) + " → " + fmt(r.stock.final) + " unidades.");
+      for (const event of r.stock.recoveries) {
+        sentences.push("Recuperação em " + date(event.recovered) + " após 30 dias sem escassez desde o dia crítico de " + date(event.critical) + ".");
+      }
+      if (!r.stock.recoveries.length) sentences.push("Sem recuperação registrada nesse trecho.");
+    } else sentences.push("Estoque e recuperação indisponíveis.");
     if (r.coverage.ranges.length > 1) sentences.push("Há lacunas de coleta; as contagens incluem apenas os trechos observados.");
     if (r.end === 0) sentences.push(r.emptyDay ? "Ficou sem habitantes no " + date(r.emptyDay) + "." :
       "Observado sem habitantes no " + date(r.emptyObservedDay) + "; a data em que ficou vazio é desconhecida.");
@@ -207,6 +251,6 @@ const Archive = (() => {
       kind:"detail", gap:!!end && w.day - end.day > 5});
     return points;
   }
-  return {record, years, get, byYear, byTown, describe, series};
+  return {totals, yearStatus, record, years, get, byYear, byTown, describe, series};
 })();
 if (typeof module !== "undefined") module.exports = Archive;

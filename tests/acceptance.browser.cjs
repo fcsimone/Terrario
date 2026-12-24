@@ -589,6 +589,41 @@ async function main() {
     const dying=sim.create();for(const p of dying.people){p.health=.01;p.hunger=100;}
     const extinct=advance(archive.record(dying),360);
     const long=advance(archive.record(sim.create()),7199);sim.normalize(clone(long));
+    for(const width of [390,1366]) {
+      const {page,context}=await open({world:long,width});
+      const before=await saved(page);
+      const start=page.locator("#stripStart"),end=page.locator("#stripEnd");
+      await page.locator("#span").selectOption("0");
+      await start.press("Home");
+      await end.press("End");
+      await page.locator("#fromYear").selectOption("3");
+      await page.locator("#toYear").selectOption("5");
+      assert.equal(await page.locator("#historyRange").textContent(),"Ano 3 · dia 1 – Ano 5 · dia 360");
+      assert.match(await page.locator("#intervalTotals").textContent(),/nascimentos/);
+      const input=page.locator("#dayInput");
+      await input.fill("1081");
+      await input.press("Enter");
+      assert.match(await page.locator("#dayNotice").textContent(),/mais próxima/);
+      await page.locator("#historyDetails summary").press("Enter");
+      await page.locator("#seriesRows tr").first().waitFor();
+      await page.locator("#findings [data-town]").first().press("Enter");
+      assert.match(await page.locator("#findings").textContent(),/Alimentos em estoque desde/);
+      await page.locator("#toPresent").press("Enter");
+      assert.match(await page.locator("#historyRange").textContent(),/Ano 20 · dia 360$/);
+      assert.deepEqual(await saved(page),before);
+      const elapsed=await page.evaluate(()=>{
+        const input=document.getElementById("dayInput");
+        const start=performance.now();
+        for(let i=0;i<10;i++){
+          input.value=String(7190+i);
+          document.getElementById("findDay").click();
+        }
+        return (performance.now()-start)/10;
+      });
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      report.scenarios.push({width,history:true,saveBytes:Buffer.byteLength(JSON.stringify(before)),meanQueryMs:elapsed});
+      await context.close();
+    }
     for(const [label,w] of [["extincao",extinct],["20-anos",long]]) {
       const {context,page}=await open({world:w,width:390});
       await page.locator("#openArchive").click();const year=archive.years(w).at(-1);

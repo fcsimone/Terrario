@@ -160,7 +160,8 @@ function sample(w){
 }
 function population(w){for(const s of w.towns)s.pop=0;for(const a of w.people){let s=w.towns.find(t=>t.id===a.town);if(s)s.pop++;}}
 // Optional experiment inputs. The observer receives only scalar measurements.
-function step(w,{weatherByDay,observe}={}){
+function step(w,{weatherByDay,observe,experiment}={}){
+ const priority=experiment?.priority?new Set():null;
  if(!w.deathCauses||w.towns.some(s=>!s.deathCauses||s.births==null||s.deaths==null||s.initialPop==null||s.departures==null))normalize(w);
  w.day++;let sName=season(w),growth=sName==="Primavera"?1.25:sName==="Verão"?1.03:sName==="Outono"?.88:.46;
  const previousWeather=w.weather,weatherDue=w.day>w.weatherUntil;
@@ -185,6 +186,7 @@ function step(w,{weatherByDay,observe}={}){
   observe?.(s.id,"foodDiscarded",s.food-cappedFood);
   s.food=cappedFood;
   rationRate.set(s.id,Math.min(1,s.food/s.pop));
+  if(experiment?.priority?.(s))priority.add(s.id);
  }
  let townMap=new Map(w.towns.map(s=>[s.id,s]));
  for(const a of w.people){
@@ -205,11 +207,14 @@ function step(w,{weatherByDay,observe}={}){
  }
  if(a.age<9*360){a.task="Crescendo";observe?.(s.id,"task",a.task);a.x=s.x;a.y=s.y;continue;}
  let target=null, score=-Infinity;
- const shortage=s.food/(Math.max(1,s.pop)); let gather=shortage<16||(shortage<36&&rng(w)<.59);
+ const shortage=s.food/(Math.max(1,s.pop)); let gather=priority?.has(s.id)||shortage<16||(shortage<36&&rng(w)<.59);
  let building=!gather&&s.houses*4<s.pop+4&&s.wood>6;
  if(building){a.task="Construindo";const woodUsed=.35+a.skill*.2;s.wood-=woodUsed;observe?.(s.id,"woodConsumed",woodUsed);s.build=(s.build||0)+.13+a.skill*.13;if(s.build>=5){s.houses++;observe?.(s.id,"housesCompleted",1);s.build-=5;if(s.houses%5===0)log(w,"growth",s.name+" está crescendo","Novas moradias aumentaram a capacidade do povoado.",[s.id]);}a.x=s.x;a.y=s.y;}
  else {
  let explore=!gather&&rng(w)<a.curiosity*.20;
+ if(!gather&&!explore&&experiment?.rest?.(s)){
+  a.task="Descansando";a.x=s.x;a.y=s.y;
+ }else{
  let rad=4+Math.min(6,Math.floor(s.pop/10));
  if(explore)rad+=4;
  const cells=nearby(w,s,rad);
@@ -220,6 +225,7 @@ function step(w,{weatherByDay,observe}={}){
  }
  if(target){a.x=target.x;a.y=target.y;if(explore){a.task="Explorando";}else if(gather){a.task="Coletando";let n=Math.min(target.food,(1.5+a.skill*1.4)*climate*(a.hunger>60?.45:1));target.food-=n;s.food+=n;observe?.(s.id,"foodProduced",n);}else{a.task="Extraindo madeira";let n=Math.min(target.wood,1.1+a.skill);target.wood-=n;s.wood+=n;observe?.(s.id,"woodProduced",n);}}
  else{a.task="Descansando";a.x=s.x;a.y=s.y;}
+ }
  }
  observe?.(s.id,"task",a.task);
  if(a.age>18*360&&a.age<43*360&&a.health>85&&shortage>3.6&&s.houses*4>s.pop&&rng(w)<.00034*(.6+a.solidarity)&&w.people.length+newborns.length<1500)newborns.push({s,parent:a});
@@ -253,6 +259,7 @@ function step(w,{weatherByDay,observe}={}){
  if(adults.length<5)continue;
  if((s.pop>s.houses*3.4||s.food/s.pop<4.3||rng(w)<.21)&&rng(w)<.55){let angle=rand(w,0,Math.PI*2),r=rand(w,10,18);let t=candidate(w,s.x+Math.cos(angle)*r,s.y+Math.sin(angle)*r,9,w.towns);
  if(t){let n=Math.min(adults.length,Math.max(6,Math.floor(s.pop*.18))),newTown=addTown(w,t,null,n,s.id);newTown.food=Math.min(s.food*.26,n*6);s.food-=newTown.food;newTown.wood=Math.min(s.wood*.25,n*2);s.wood-=newTown.wood;
+ observe?.(s.id,"foundation",n,newTown.id);
  observe?.(s.id,"foodFoundationOut",newTown.food);observe?.(newTown.id,"foodFoundationIn",newTown.food);
  observe?.(s.id,"woodFoundationOut",newTown.wood);observe?.(newTown.id,"woodFoundationIn",newTown.wood);
  for(const a of adults.slice(0,n)){a.town=newTown.id;a.x=t.x;a.y=t.y;a.fromX=t.x;a.fromY=t.y;a.task="Migrando";}w.migrations+=n;s.departures+=n;population(w);relation(w,s.id,newTown.id).score=30;log(w,"foundation",newTown.name+" nasceu de "+s.name,n+" habitantes partiram para fundar uma nova comunidade.",[s.id,newTown.id]);}}
